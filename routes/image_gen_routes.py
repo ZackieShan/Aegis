@@ -45,71 +45,13 @@ def list_image_models(owner=None):
 
 
 async def _comfy_generate(body, user, model, prompt, style, _num):
-    """Render via a ComfyUI image workflow; mirrors do_generate_image's result
-    shape (image_url/image_id/...) so the /image command needs no special
-    casing. Style affixes apply without <lora:> tags — ComfyUI graphs don't
-    parse them (that's an sd-server/A1111 prompt convention)."""
-    import base64
-    import uuid as _uuid
-    from pathlib import Path
-    from src import comfyui_client, style_presets
-    from src.constants import GENERATED_IMAGES_DIR
-
-    styled = style_presets.styled_prompt(style, prompt, with_loras=False)
-    seed = _num("seed", int)
-    if seed is None and style and style.get("seed") is not None:
-        seed = int(style["seed"])
-    steps = _num("steps", int)
-    if steps is None and style and style.get("steps") is not None:
-        steps = int(style["steps"])
-    size = str(body.get("size") or "").strip() or (style or {}).get("size") or "1024x1024"
-    try:
-        w, h = (int(x) for x in size.split("x"))
-    except (TypeError, ValueError):
-        w = h = 1024
-    negative = str(body.get("negative_prompt") or "") or (style or {}).get("negative_prompt", "")
-
-    result = await comfyui_client.render_image(
-        model, prompt=styled, negative_prompt=negative,
-        width=w, height=h, seed=seed, steps=steps,
+    """Render via a ComfyUI image workflow (src/comfy_images) with this request's size, seed, steps and style."""
+    from src import comfy_images
+    return await comfy_images.generate(
+        model, prompt, owner=user, session_id=body.get("session_id"), style=style,
+        size=str(body.get("size") or "").strip(), seed=_num("seed", int), steps=_num("steps", int),
+        negative_prompt=str(body.get("negative_prompt") or ""),
     )
-    if result.get("error"):
-        return {"error": result["error"]}
-
-    out_dir = Path(GENERATED_IMAGES_DIR)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{_uuid.uuid4().hex[:12]}.png"
-    (out_dir / filename).write_bytes(base64.b64decode(result["b64_json"]))
-
-    image_id = ""
-    try:
-        from src.database import SessionLocal, GalleryImage
-        image_id = str(_uuid.uuid4())
-        db = SessionLocal()
-        db.add(GalleryImage(
-            id=image_id, filename=filename, prompt=styled, model=model,
-            size=f"{w}x{h}", quality="comfyui",
-            session_id=body.get("session_id"), owner=user,
-        ))
-        db.commit()
-        db.close()
-    except Exception as e:
-        logger.warning("comfy gallery record failed: %s", e)
-        image_id = ""
-
-    out = {
-        "results": f"Generated image for: {styled[:100]}",
-        "image_url": f"/api/generated-image/{filename}",
-        "image_id": image_id or None,
-        "image_prompt": styled,
-        "image_model": model,
-        "image_size": f"{w}x{h}",
-        "image_quality": "comfyui",
-        "image_seed": result.get("seed"),
-    }
-    if style:
-        out["image_style"] = style.get("id")
-    return out
 
 
 def setup_image_gen_routes() -> APIRouter:
@@ -279,6 +221,15 @@ def setup_image_gen_routes() -> APIRouter:
             url, model, headers = resolve_endpoint("default", owner=user or None)
         if not url or not model:
             return {"ok": False, "error": "No utility model configured"}
+        # A render holding the GPU: rewrite on the CPU model, as chat does. Loading the usual model beside
+        # the render would push the render out (it was doing exactly that to videos).
+        try:
+            from src import gpu_guard
+            swap = gpu_guard.busy_swap(model, url, owner=user or None)
+            if swap:
+                model = swap["model"]
+        except Exception:
+            pass
 
         motion = (
             " Describe the motion: what moves, how fast, and how the camera moves."
@@ -398,13 +349,18 @@ def setup_image_gen_routes() -> APIRouter:
         style = style_presets.resolve_style(str(body.get("style") or "") or None, user)
         if not model and style and style.get("image_model") in comfyui_workflows.COMFY_IMAGE_MODELS:
             model = style["image_model"]
+        if not model and not (style and style.get("image_model")):
+            # "Automatic": the person's setting, else the quickest good ComfyUI workflow, else the model
+            # server's own choice (src/media_choice)
+            from src import media_choice
+            model = await media_choice.image_model(user)
         if model in comfyui_workflows.COMFY_IMAGE_MODELS:
             return await _comfy_generate(body, user, model, prompt, style, _num)
 
         # do_generate_image's positional line format: prompt/model/size/quality
         content = "\n".join([
             prompt.replace("\n", " "),
-            str(body.get("model") or "").strip(),
+            model,
             str(body.get("size") or "").strip(),
             str(body.get("quality") or "").strip() or "medium",
         ])

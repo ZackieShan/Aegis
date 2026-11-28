@@ -70,11 +70,12 @@ def test_local_catalog_lists_cloned_voices_first():
     made 'zac' look nonexistent (2026-07-17 user report)."""
     svc = get_tts_service()
     with patch.object(svc, "_load_settings", return_value=_settings("local")), \
+         patch.object(svc, "_get_kokoro", return_value=type("Kokoro", (), {"available": True})()), \
          patch.object(tts_mod, "cloned_voice_catalog", return_value=[{"id": "zac", "label": "zac — your cloned voice"}]), \
          patch.object(type(svc), "_find_chatterbox_endpoint", staticmethod(lambda: ("ep-cb", "chatterbox-tts"))):
         voices = svc.list_voices("local")
     assert voices[0]["id"] == "zac"
-    assert any(v["id"] == "af_heart" for v in voices)
+    assert any(v["id"] == "af_heart" for v in voices)          # with the built-in engine installed
 
 
 def test_local_catalog_hides_clones_without_chatterbox():

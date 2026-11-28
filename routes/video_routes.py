@@ -17,26 +17,17 @@ from src.settings import get_setting, get_user_setting
 logger = logging.getLogger(__name__)
 
 
-def _pick_video_model(user, detected):
-    """Resolve the video model for a generate call that named none.
-
-    Prefers the `video_model` setting (per-user override, then global), but
-    only when that model is actually served — llama-swap 404s a request for
-    an unknown model id, so an unserved preference falls back to the first
-    detected model instead of failing the run.
-    """
-    served = [d.get("model") for d in detected if d.get("model")]
-    preferred = str(
-        get_user_setting("video_model", user, get_setting("video_model", "")) or ""
-    ).strip()
-    if preferred and preferred in served:
-        return preferred
-    if preferred:
-        logger.info(
-            "video_model setting %r is not served; falling back to %s",
-            preferred, served[0] if served else "none",
-        )
-    return served[0] if served else ""
+def _pick_video_model(user, swap_models, comfy_models, from_image=False):
+    """The video model for a generate call that named none: the `video_model` setting when it is served and
+    can do this job, else a ComfyUI workflow, else what the model server offers (src/media_choice says why
+    in that order). `swap_models` and `comfy_models` are lists of {"model": id} already narrowed to the job."""
+    from src import media_choice
+    return media_choice.video_model(
+        user,
+        [d.get("model") for d in swap_models if d.get("model")],
+        [d.get("model") for d in comfy_models if d.get("model")],
+        from_image=from_image,
+    )
 
 
 def _clamp(val, lo, hi, default):
@@ -47,7 +38,20 @@ def _clamp(val, lo, hi, default):
     return max(lo, min(hi, v))
 
 
+def _needs_image(model_id: str) -> bool:
+    """True for a model that animates a still and cannot run from text alone (the ComfyUI image-to-video
+    workflows). A model-server pipeline that takes a still can also run without one."""
+    from src import comfyui_workflows
+    return comfyui_workflows.video_needs_image(model_id or "")
+
+
 def _is_i2v(model_id: str) -> bool:
+    """True for a model that can animate a still. For a ComfyUI workflow that is a fact about its graph
+    (comfyui_workflows: "needs_image"); the name alone called the text-to-video LTX-2 graphs image-to-video,
+    and they could then be started neither with a still nor without one. Other models are read by name."""
+    from src import comfyui_workflows
+    if (model_id or "") in comfyui_workflows.COMFY_VIDEO_MODELS:
+        return comfyui_workflows.video_needs_image(model_id)
     return "image-to-video" in model_tags.classify(model_id or "")["capabilities"]
 
 
@@ -164,10 +168,12 @@ def setup_video_routes() -> APIRouter:
     async def video_models(request: Request):
         user = get_current_user(request)
         models = video_generation.list_video_models(user) + await _comfy_models()
-        # The Create tab filters to i2v-capable models when animating a
-        # still — classify server-side so the frontend needn't guess from ids.
+        # The Create tab offers a model only for the job it can do — classify
+        # server-side so the frontend needn't guess from ids: "i2v" can animate
+        # a still, "t2v" can run from text alone.
         for m in models:
             m["i2v"] = _is_i2v(m.get("model") or "")
+            m["t2v"] = not _needs_image(m.get("model") or "")
         return {"models": models}
 
     @router.post("/api/video/generate")
@@ -194,29 +200,28 @@ def setup_video_routes() -> APIRouter:
             preferred = str(style["video_model"]).strip()
             served = [d.get("model") for d in video_generation.list_video_models(user)]
             served += [m["model"] for m in await _comfy_models()]
-            if preferred in served and (not init_b64 or _is_i2v(preferred)):
+            if preferred in served and (_is_i2v(preferred) if init_b64 else not _needs_image(preferred)):
                 model = preferred
             else:
                 logger.info("style %r video_model %r is not served (or can't take an init image); using default",
                             style.get("id"), preferred)
         if not model:
-            detected = video_generation.list_video_models(user)
-            if not detected:
-                detected = await _comfy_models()
-            if not detected:
+            swap = video_generation.list_video_models(user)
+            comfy = await _comfy_models()
+            if not swap and not comfy:
                 raise HTTPException(400, "No video model is served. Add a Wan/LTX entry to the engine config (llama-swap.yaml) first.")
-            if init_b64:
-                detected = [d for d in detected if _is_i2v(d.get("model") or "")]
-                if not detected:
-                    raise HTTPException(400, "No image-to-video capable model is served — LTX handles image conditioning; Wan T2V does not.")
-            model = _pick_video_model(user, detected)
+            # Only the models that can do THIS job: animate the still, or start from the words alone
+            can = (lambda d: _is_i2v(d.get("model") or "")) if init_b64 else (lambda d: not _needs_image(d.get("model") or ""))
+            swap, comfy = [d for d in swap if can(d)], [d for d in comfy if can(d)]
+            if not swap and not comfy:
+                raise HTTPException(400, "No model that can animate a still is served (an image-to-video model is needed)."
+                                    if init_b64 else "No text-to-video model is served.")
+            model = _pick_video_model(user, swap, comfy, from_image=bool(init_b64))
         elif init_b64 and not _is_i2v(model):
-            raise HTTPException(400, f"'{model}' can't animate a still image — use an image-to-video model (e.g. ltx2.3-video).")
+            raise HTTPException(400, f"'{model}' can't animate a still image — use an image-to-video model.")
 
         is_comfy = model in comfyui_workflows.COMFY_VIDEO_MODELS
-        if is_comfy and init_b64 and not _is_i2v(model):
-            raise HTTPException(400, f"'{model}' doesn't take an init image.")
-        if is_comfy and _is_i2v(model) and not init_b64:
+        if is_comfy and _needs_image(model) and not init_b64:
             raise HTTPException(400, f"'{model}' animates a still — pick an image first (image_id or init image).")
 
         # Dimensions must suit video latents (multiples of 16). When animating

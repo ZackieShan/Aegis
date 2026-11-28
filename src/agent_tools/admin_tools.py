@@ -559,6 +559,12 @@ async def do_manage_settings(content: str, owner: Optional[str] = None) -> Dict:
             "token budget cap": "agent_input_token_hard_max",
             "input budget cap": "agent_input_token_hard_max",
         }
+        try:                                          # the words the add-ons present use for their own settings
+            import addons
+            for said, key in addons.setting_names().items():
+                _ALIASES_SET.setdefault(said, key)
+        except Exception:
+            pass
         def _resolve(k):
             k2 = (k or "").strip().lower()
             if k2 in DEFAULT_SETTINGS:

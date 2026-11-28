@@ -136,7 +136,7 @@ def setup_audio_routes() -> APIRouter:
         body = await request.json()
         tags = str(body.get("tags") or body.get("prompt") or "").strip()
         if not tags:
-            raise HTTPException(400, "Describe the song — genre, mood, tempo, instruments (this is the 'tags' line).")
+            raise HTTPException(400, "Say what kind of song you want: what it is about, or how it should sound.")
         lyrics = str(body.get("lyrics") or "").strip()
 
         # Cover mode: a staged upload (reference_name from /api/audio/reference)
@@ -186,7 +186,13 @@ def setup_audio_routes() -> APIRouter:
             seed = int(seed)
         except (TypeError, ValueError):
             seed = -1
-        bpm = int(_clamp(body.get("bpm"), 10, 300, 120))
+        # Tempo, key and time signature are the song's own: the songwriter picks them unless the caller did
+        bpm = int(_clamp(body.get("bpm"), 10, 300, 120)) if body.get("bpm") not in (None, "") else None
+        instrumental = body.get("instrumental")
+        instrumental = bool(instrumental) if isinstance(instrumental, bool) else None
+        # "write": the request is in the person's own words and the songwriter turns it into the style line,
+        # the lyrics (unless given, or no singing is wanted) and the tempo and key. On unless the caller says no.
+        write = body.get("write", True) is not False
 
         from src import comfyui_client, comfyui_workflows
         model = str(body.get("model") or "").strip() or "comfy-acestep1.5-song"
@@ -213,8 +219,12 @@ def setup_audio_routes() -> APIRouter:
                 seconds=seconds,
                 seed=seed,
                 bpm=bpm,
-                language=str(body.get("language") or "en"),
+                language=str(body.get("language") or ""),
                 reference_audio=reference,
+                keyscale=str(body.get("key") or body.get("keyscale") or ""),
+                timesignature=str(body.get("time") or body.get("timesignature") or ""),
+                write=write,
+                instrumental=instrumental,
             )
         except ValueError as e:
             raise HTTPException(400, str(e))
@@ -224,7 +234,7 @@ def setup_audio_routes() -> APIRouter:
         return {
             "job_id": job_id, "status": "queued", "model": model,
             "seconds": seconds, "has_lyrics": bool(lyrics),
-            "cover": bool(reference),
+            "cover": bool(reference), "writing": bool(write and not reference),
         }
 
     @router.post("/api/audio/narrate")

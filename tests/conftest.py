@@ -5,6 +5,8 @@ import types
 import importlib.util
 from unittest.mock import MagicMock
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Importing core.database below runs init_db() at import time, and its default
@@ -16,6 +18,34 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # This only unblocks collection/import-time init; it does not provide a shared
 # file-backed DB across processes - tests needing that must set DATABASE_URL.
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+
+# The offline library (services/library) talks to a local kiwix-serve when one
+# is running. On a machine that has it installed, search and tool-selection
+# tests would otherwise pick up real library results. Off for the whole
+# session; tests of the library itself stub its HTTP layer and re-enable it.
+os.environ.setdefault("AEGIS_LIBRARY_DISABLED", "1")
+
+# Same idea for the workbench (services/workbench): its tools start services
+# and reach other machines. Its own tests re-enable it against a temp folder.
+os.environ.setdefault("AEGIS_WORKBENCH_DISABLED", "1")
+# Per-person system instructions come from the real accounts file; tests that
+# want them set up their own and clear this.
+os.environ.setdefault("AEGIS_PERSONA_DISABLED", "1")
+# Sign-ins made by tests must not land in the real account activity log.
+os.environ.setdefault("AEGIS_ACCOUNT_LOG_DISABLED", "1")
+# Nothing a test does may send a push notification to a real phone.
+os.environ.setdefault("AEGIS_PUSH_DISABLED", "1")
+# The household's home, units and language come from the real settings file;
+# tests that want them point services.household at their own and clear this.
+os.environ.setdefault("AEGIS_HOUSEHOLD_DISABLED", "1")
+# No test asks an outside weather service; the weather tests stub the fetch.
+os.environ.setdefault("AEGIS_WEATHER_DISABLED", "1")
+# Connected services (services/connections): no test reads the real keys or asks an
+# outside service. Their own tests point the store at a temp folder and clear this.
+os.environ.setdefault("AEGIS_CONNECTIONS_DISABLED", "1")
+# Add-ons (addons/): whatever happens to be installed on this machine must not change a test of Aegis.
+# An add-on's own tests import it by name; the loader's tests point it at a folder of their own.
+os.environ.setdefault("AEGIS_ADDONS", "off")
 
 # Pre-import real heavy modules BEFORE any test file's module-level stubs can
 # replace them with MagicMock. Some test files (e.g. test_llm_core_sanitize_*)
@@ -92,3 +122,31 @@ def pytest_collection_modifyitems(config, items):
         path = getattr(item, "path", None) or item.fspath
         for marker_name in markers_for_path(path):
             item.add_marker(getattr(pytest.mark, marker_name))
+
+
+@pytest.fixture(autouse=True)
+def _no_live_comfyui():
+    """No test talks to a ComfyUI that happens to be running on this machine.
+
+    "Automatic" picture and video models are chosen with ComfyUI first when it is up (src/media_choice), so on a
+    box where the engine is running a test that makes a picture would otherwise be sent to the real one. A test
+    about that choice says what ComfyUI offers itself.
+
+    Set and restored by hand, not with the ``monkeypatch`` fixture: asking for it here would create it before
+    every test's own fixtures, and so undo a test's environment changes AFTER that test's own teardown instead
+    of before it (tests that reload a module from the restored environment depend on the usual order)."""
+    try:
+        from src import media_choice
+    except Exception:
+        yield
+        return
+
+    async def down():
+        return False
+
+    original = media_choice.comfy_up
+    media_choice.comfy_up = down
+    try:
+        yield
+    finally:
+        media_choice.comfy_up = original

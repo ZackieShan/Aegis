@@ -365,6 +365,21 @@
     }
   }
 
+  // Where the person was going when they were sent here: the server adds ?next=<path>. Only a path on this
+  // site is followed (one leading slash, no backslash, nothing that could name another host); anything else,
+  // or nothing, is the front page.
+  function afterSignIn() {
+    try {
+      const next = new URLSearchParams(window.location.search).get('next') || '';
+      if (/^\/(?!\/)[A-Za-z0-9_\-.\/~%?=&+#]*$/.test(next) && !/^\/login(?![A-Za-z0-9_-])/.test(next)) {
+        // The part after # never reaches the server, so the browser carried it here itself: hand it on
+        const hash = window.location.hash || '';
+        return next + (next.indexOf('#') < 0 && /^#[A-Za-z0-9_\-.\/~%?=&+]*$/.test(hash) ? hash : '');
+      }
+    } catch (e) { /* fall through */ }
+    return '/';
+  }
+
   // Check auth status and fetch policy in parallel, but don't block the
   // authenticated redirect on the policy response.
   const policyPromise = fetch('/api/auth/policy', { credentials: 'same-origin' }).catch(() => null);
@@ -372,7 +387,7 @@
     const statusRes = await fetch('/api/auth/status', { credentials: 'same-origin' });
     const data = await statusRes.json();
     if (data.authenticated) {
-      window.location.replace('/');
+      window.location.replace(afterSignIn());
       return;
     }
     signupAllowed = !!data.signup_enabled;
@@ -488,7 +503,7 @@
         sessionStorage.setItem('ody-prefetch-sessions', JSON.stringify(sess));
         sessionStorage.setItem('ody-prefetch-features', JSON.stringify(feat));
         sessionStorage.setItem('ody-prefetch-settings', JSON.stringify(sett));
-      }).catch(() => {}).finally(() => { window.location.replace('/'); });
+      }).catch(() => {}).finally(() => { window.location.replace(afterSignIn()); });
     }
     async function doLogin(totpCode) {
       const loginBody = { username, password, remember };

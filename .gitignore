@@ -118,3 +118,8 @@ _scratch/
 !/models/loras/
 /models/loras/*
 !/models/loras/README.md
+
+# Add-ons live in folders (and usually repositories) of their own: only the loader and its README are Aegis's.
+/addons/*
+!/addons/__init__.py
+!/addons/README.md
