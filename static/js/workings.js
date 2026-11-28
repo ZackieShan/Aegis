@@ -9,9 +9,9 @@
 
 const PLAIN = {
   web_search: 'The web', web_fetch: 'A web page', library_search: 'The home library', library_browse: 'The home library shelves',
-  manage_library: 'The home library', translate: 'Translator', convert_units: 'Almanac: units', map_position: 'Almanac: map',
+  manage_library: 'The home library', translate: 'Translator', convert_units: 'Almanac: units', map_position: 'Almanac: map', map_lookup: 'Maps on hand', outdoor_times: 'Fishing and hunting times', omnidex: 'OmniDex kiosk',
   sun_moon: 'Almanac: sun and moon', date_math: 'Almanac: dates', weather: 'Weather forecast', identify_photo: 'Photo identification',
-  manage_lists: 'Lists', manage_reminders: 'Reminders', manage_trackers: 'Trackers', manage_boards: 'Boards', manage_kitchen: 'Kitchen',
+  manage_lists: 'Lists', manage_reminders: 'Reminders', manage_trackers: 'Trackers', manage_boards: 'Boards',
   manage_notes: 'Notes', manage_calendar: 'Calendar', manage_memory: 'Memory', manage_tasks: 'Scheduled', manage_skills: 'Skills',
   generate_image: 'Picture', trigger_research: 'Full report', manage_research: 'Reports', search_chats: 'Earlier chats',
   create_document: 'Document', edit_document: 'Document', update_document: 'Document', suggest_document: 'Document', manage_documents: 'Documents',

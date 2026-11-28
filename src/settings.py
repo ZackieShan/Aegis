@@ -235,6 +235,15 @@ DEFAULT_SETTINGS = {
     },
 }
 
+# Settings the add-ons present keep (addons/README.md). Asked here so that every process that reads settings
+# knows them; a setting of Aegis's own is never replaced, and a broken add-on never stops the settings loading.
+try:
+    import addons as _addons
+    for _key, _value in _addons.setting_defaults().items():
+        DEFAULT_SETTINGS.setdefault(_key, _value)
+except Exception:                                    # pragma: no cover - never let an add-on break settings
+    pass
+
 DEFAULT_FEATURES = {
     "web_search": True,
     "web_fetch": True,

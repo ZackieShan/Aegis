@@ -128,6 +128,24 @@ def cmd_shelves(args):
                              (f"   [{', '.join(category['collections'])}]" if category["collections"] else "") + "\n")
 
 
+def cmd_replaced(args):
+    """What gives way to what (<library>/replaced.tsv)."""
+    from services.library import catalogue
+
+    found = catalogue.replaced_list(query=" ".join(args.words), offset=args.offset, limit=args.count)
+    found["list"] = str(catalogue.replaced_path())
+    if getattr(args, "json", False) or getattr(args, "pretty", False):
+        emit(found, args)
+        return
+    sys.stdout.write(f"{found['total']:,} copies give way to a better edition of the same thing"
+                     + (f"; {found['waiting']:,} more are listed but their better edition is not in the library" if found["waiting"] else "")
+                     + f".\nThe list: {found['list']} (delete a line to bring that copy back, then: aegis-library shelve)\n\n")
+    for item in found["items"]:
+        sys.stdout.write(f"  {item['copy']['title'] or item['copy']['key']}\n      [{item['copy']['book']}] {item['copy']['key']}\n"
+                         f"   -> {item['edition']['title'] or item['edition']['key']}\n      [{item['edition']['book']}] {item['edition']['key']}"
+                         + (f"\n      {item['why']}" if item["why"] else "") + "\n")
+
+
 def cmd_files(args):
     """Take in the owner's own files, shelve them, optionally ask the model."""
     import asyncio
@@ -262,6 +280,12 @@ def build_parser():
     pw.add_argument("--fetch-catalogue", action="store_true", help="Download Project Gutenberg's catalogue again (needs internet)")
     pw.add_argument("--only", nargs="+", metavar="BOOK", help="Gutenberg collection ids")
     pw.set_defaults(func=cmd_shelve)
+
+    px = sub.add_parser("replaced", parents=parents, help="Copies a better edition stands in for")
+    px.add_argument("words", nargs="*", help="Only lines with these words")
+    px.add_argument("--count", type=int, default=40)
+    px.add_argument("--offset", type=int, default=0)
+    px.set_defaults(func=cmd_replaced)
 
     pf = sub.add_parser("files", parents=parents, help="Take in files copied into the library folder")
     pf.add_argument("--ocr", action="store_true", help="Read scanned PDFs with OCR (slow)")

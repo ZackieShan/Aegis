@@ -1,6 +1,7 @@
 """Asking an outside service, in one place: one way to fail, and no key ever written to a log.
 
-Every call to a connected service goes through ``get``. It turns the many ways a request can go wrong
+Every call to a connected service goes through ``get`` (or ``post``, for the few that are asked with a
+body). It turns the many ways a request can go wrong
 into a ``Problem`` whose words are fit to show a person, and whose ``reason`` says what kind it was so
 the caller can fall back, wait, or tell the administrator the key is wrong.
 
@@ -60,6 +61,16 @@ def get(url: str, params: Optional[Dict[str, Any]] = None, headers: Optional[Dic
     ``keep_headers``, when given, is filled with the response's headers (lower-case names) so a caller
     can read the service's own rate limits.
     """
+    return _send("GET", url, params, headers, timeout, name, want, keep_headers)
+
+
+def post(url: str, body: Any, params: Optional[Dict[str, Any]] = None, headers: Optional[Dict[str, str]] = None,
+         timeout: float = TIMEOUT, name: str = "The service", want: str = "json", keep_headers: Optional[dict] = None):
+    """POST ``body`` to ``url`` as JSON, for a service that takes its question that way. Answers as ``get`` does."""
+    return _send("POST", url, params, headers, timeout, name, want, keep_headers, body)
+
+
+def _send(method: str, url: str, params, headers, timeout: float, name: str, want: str, keep_headers: Optional[dict], body: Any = None):
     if os.environ.get("AEGIS_CONNECTIONS_DISABLED"):
         raise Problem(f"{name} is not asked while outside services are switched off.", "off")
     import requests
@@ -67,7 +78,10 @@ def get(url: str, params: Optional[Dict[str, Any]] = None, headers: Optional[Dic
     sent = {"User-Agent": USER_AGENT, "Accept": "application/json" if want == "json" else "*/*"}
     sent.update(headers or {})
     try:
-        response = requests.get(url, params=params, headers=sent, timeout=timeout)
+        if method == "POST":
+            response = requests.post(url, params=params, json=body, headers=sent, timeout=timeout)
+        else:
+            response = requests.get(url, params=params, headers=sent, timeout=timeout)
     except requests.Timeout:
         raise Problem(f"{name} did not answer in time.", "offline")
     except requests.RequestException as problem:

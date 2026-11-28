@@ -268,3 +268,33 @@ Style presets are JSON under `data/styles/`; films are built by
 lacks libx264 and the filters) and orchestrated by `src/movie_maker.py`. The queue
 is `src/job_queue.py`, and the chat routing is `src/gpu_guard.py`. Clip paths are
 confined to `data/generated_images/`, because ffmpeg will read whatever it's given.
+
+## What "Automatic" picks, and why
+
+Every maker starts on "Automatic (recommended)". The choice is made in `src/media_choice.py`, the same way for the Create screen, `/image`, and a chat that says "make me a picture of ...":
+
+1. the model the person or the household set (`image_model`, `video_model`), when it is being served, whichever engine serves it;
+2. a ComfyUI workflow, when ComfyUI is up: the first of `IMAGE_AUTO` / `VIDEO_AUTO` whose files are on disk, quickest good one first;
+3. whatever the model server (llama-swap / sd-server) offers.
+
+ComfyUI comes before the model server on purpose. ComfyUI queues its jobs one behind another. The model server has one seat for anything big: a second request (another picture, a description being improved, a chat) pushes the running render out and the render is lost. Its picture and video models are still there for somebody who picks them by name.
+
+A video workflow is offered only for the job it can do. Which ComfyUI workflows start from a still is stated in the catalogue (`needs_image` in `COMFY_VIDEO_MODELS`), not guessed from the name; `/api/video/models` reports `t2v` and `i2v` for each model.
+
+**Picture sizes.** About a megapixel (1024x1024, 1344x768, 768x1344), about one and a half for "Bigger picture". `src/comfy_images.py` scales anything above 1.7 megapixels down in its own proportions: the engine's memory use does not grow in step with the picture (measured on Z-Image-Turbo: 25 GB at 1024x1024, 31 GB at 1280x1280, and past 40 GB with no end in sight at 1536x1536, which beside a loaded chat model put a 124 GB machine into swap). Bigger pictures are what the upscaler under More is for.
+
+**"Improve my description"** rewrites on the CPU model while a render holds the GPU, as chat does.
+
+## Songs: asked for in plain words
+
+"What should the song be?" takes a request as a person would say it ("a punk rock song about my dog who steals socks"). The music model does not take requests: it takes a style description, lyrics laid out in sections, and a tempo, a key and a time signature each in its own field. `services/songwriter.py` is the step between:
+
+- the chat model (the Utility model) writes a title, the style description, the lyrics with `[Verse 1]` / `[Chorus]` / `[Bridge]` sections sized to the length asked for, and picks tempo, key and time signature;
+- the code checks every part against what the music model accepts, takes directions such as "(whispered)" out of written lyrics (the music model sings them), and fills anything missing from plain tables, so a song is made even with no chat model;
+- what the person gave is kept: their own words are sung as written, "No singing, music only" (or saying "instrumental") makes `[Instrumental]`, and a tempo or key sent with the request is not second-guessed.
+
+The writing is a stage of the job, not of the request that starts it (`stage`: `writing`, then `queued`, then `finishing`), and it waits for any render that came first rather than load the chat model beside it. The job's `song` field carries what was written; the page shows title, tempo, key and the words, with "Change the words" to edit them and make it again. The words are kept with the track in the gallery (its caption).
+
+The sound leaves the music model as lossless audio with 6 dB of headroom and is finished once in `src/audio_finish.py`: one gain for the whole song toward -14 LUFS with the true peak kept under -1 dBTP (a plain level change: no compressor or limiter), then MP3 at the encoder's best variable-bitrate setting. Written straight to MP3 it was clipped and one song came out louder than the next.
+
+`POST /api/audio/generate` takes `tags` (the request), `lyrics`, `instrumental`, `seconds`, and optionally `bpm`, `key`, `time`, `language`; `"write": false` hands `tags` and `lyrics` to the music model as they are.

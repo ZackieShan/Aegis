@@ -75,6 +75,9 @@ BUILTIN_TOOL_DESCRIPTIONS: Dict[str, str] = {
     "translate": "Translate text between languages on this server, offline: English to Spanish, French, German, Chinese, Japanese, Arabic and 150 more, or any of them back to English. Use for: translate this, how do you say something in another language, what does this foreign phrase or sign mean, put this message into another language.",
     "convert_units": "Convert a measurement into other units exactly, offline: feet and inches to centimetres, miles to kilometres, pounds to kilograms, Fahrenheit to Celsius, gallons to litres, psi to bar, mpg to L/100km, foot-pounds to newton-metres, acres to hectares, BTU to kWh, knots to mph, mils to degrees, mSv to mrem. Use for: convert, how many X in a Y, what is this in metric or imperial.",
     "map_position": "Map coordinates and navigation, offline: convert between latitude/longitude, UTM and MGRS grid references; look up a town's position, elevation and time zone; straight-line distance and compass bearing (azimuth) between two places; where a bearing and distance lead. Use for: grid reference, MGRS, UTM, lat long, coordinates of, how far is it from A to B, bearing to, back azimuth.",
+    "omnidex": "Ask the family's OmniDex (SkyDex) kiosk what it is tracking right now around the house: the aircraft overhead with airline, route, altitude and speed; ships and boats on Long Island Sound; trains; space station passes; what was caught or spotted today; the records board. Use for: what plane is that, what is flying over us, what ship is that, what did we catch today, when does the ISS pass over, is the kiosk running.",
+    "outdoor_times": "Best times to fish and to hunt, rated hour by hour: inshore saltwater fishing (tide, moving water, slack), freshwater fishing, deer and other hunting — from the tide, moon phase and solunar major and minor periods, dawn and dusk, barometric pressure trend, wind, cloud and temperature change. Use for: when should I go fishing, best time to fish, bite times, solunar table, is tomorrow good for stripers or bass, best time to hunt, when will the deer move, fishing forecast, hunting forecast.",
+    "map_lookup": "What the offline maps say about a place: which county and state a position is in, the height of the ground (elevation) at a point, the nearest town, water, spring, lake, creek, peak, hospital or airport; where a named mountain, lake, river, pass or trail is; the terrain between two places — total climb, elevation gain and loss, highest point, grade; line of sight and radio line of sight between two points; the town for a ZIP or postal code; magnetic declination for a compass; tide times — high tide, low tide, is the tide coming in or going out — for the US Northeast coast and Long Island Sound, computed offline. Use for: when is high tide, low tide, tide table, how high is, what county is, nearest water, nearest hospital, where is Mount X, how much climbing, can I see A from B, will a radio reach, what town is ZIP, declination.",
     "sun_moon": "Sunrise, sunset, dawn, dusk, twilight, first light, last light, hours of daylight, moonrise, moonset and moon phase for any place and date, computed offline; next full moon and new moon; where the sun or moon is in the sky. Use for: when does the sun rise or set, when does it get dark, how long until dark, how much daylight, is there a moon tonight, moon phase, full moon.",
     "date_math": "Calendar arithmetic, exact: days, weeks, months and weekdays between two dates; the date some days, weeks, months, years or business days from a date; day of the week, day of the year and week number of a date. Use for: how many days until or since, what day of the week, 90 days from today, how old, how long ago.",
     "identify_photo": "Identify what is in a photo the user sent, with the species identifier and the offline library: a plant, mushroom, berry, insect, spider, tick, snake, bird, animal, track or scat — its likely name, how sure, the dangerous lookalikes, whether it is edible, poisonous or venomous. Also reads a label, sign or page in a photo and describes anything else. Use for: what is this, what kind of plant or bug or snake is this, is this safe to eat, is this poisonous, what does this label say, identify this photo.",
@@ -82,7 +85,11 @@ BUILTIN_TOOL_DESCRIPTIONS: Dict[str, str] = {
     "find_places": "Find real places near home or a named town with address, phone number, opening hours, whether it is open now, rating and website: the nearest pharmacy, a restaurant, pizza, coffee, a hardware store, a grocery store, a vet, a dentist, a mechanic, a petrol or gas station, a locksmith, an urgent care. Use for: where is the nearest, is there a … near me, somewhere to eat, what time does it close, is it open now, phone number of, address of.",
     "medicine_info": "Look a medicine up in its official US FDA label: what a drug is for, dose and dosing schedule, side effects, warnings, who should not take it, drug interactions, pregnancy and breastfeeding, overdose, storage — prescription or over the counter, brand name or ingredient. Use for any question about a medicine, medication, drug, pill, tablet, injection, prescription: can I take X with Y, how much X, is X safe, what are the side effects of X, what is X used for, missed a dose.",
     "paper_search": "Find published scientific studies and papers on a question in any field: title, authors, journal, year, citations, abstract, link to the free full text. Use for: what does the research say, is there evidence, studies on, clinical trials of, a meta-analysis or systematic review of, peer-reviewed papers about, the scientific literature on, who published, cite sources.",
-    "ask_wolfram": "Ask Wolfram|Alpha to compute an exact answer: solve an equation, integrate, differentiate, factor, statistics, probability, a loan or mortgage payment, compound interest, chemistry and physics calculations, molar mass, nutrition of a food, distance between cities, population, properties of an element.",
+    "ask_wolfram": "Ask Wolfram|Alpha to compute an exact answer: solve an equation, integrate, differentiate, factor, statistics, probability, a loan or mortgage payment, compound interest, chemistry and physics calculations, molar mass, distance between cities, population, properties of an element.",
+    "court_records": "Search public court records: federal court cases and dockets by a person's or company's name, a case name or a docket number — lawsuits, criminal cases, bankruptcies, who sued whom, when it was filed and how it ended — and the written opinions and rulings of federal and state courts. Use for: has X been sued, lawsuits against, did X file for bankruptcy, court cases involving, was X indicted, what did the court rule in X v. Y, supreme court decision, case law.",
+    "gov_data": "Ask the US government's own official records: Congress (a bill and its status, new laws, who are my senators and representative, what a member sponsored), federal rules, regulations and executive orders, what is open for public comment, campaign finance (what a candidate raised, who donated, political donations by a person), federal contracts and grants, FBI crime statistics for a town or state, inflation, CPI, the price of gas, eggs and milk, unemployment, the national debt, college tuition, admission and graduation rates, national parks (fees, alerts, closures, campgrounds), NASA (astronomy picture of the day, asteroids, solar storms, northern lights), and FCC complaints about a phone number (who is calling, scam or robocall).",
+    "food_facts": "Nutrition facts for a food from the USDA: calories, protein, fat, carbs, fibre, sugar, sodium, vitamins and minerals, per 100 g and for an amount (6 oz, 1 cup, 2 eggs). Plain foods and packaged brands. Use for: how many calories in, how much protein in, macros for, nutrition facts for, carbs in, is it high in sugar or sodium.",
+    "recall_check": "Check official recall registers: a vehicle or car by year, make and model (NHTSA), a household product, toy, crib, car seat, stroller or appliance (CPSC), a food, medicine or medical device (FDA) — the date, the danger and what to do. Use for: is there a recall on, has it been recalled, any recalls for my car, food recall, product recall, safety recall.",
     "weather": "The weather forecast for home or any town, from a live weather service: temperature now, today's high and low, chance of rain or snow, wind, the week ahead, weather alerts and air quality. Use for: what is the weather, will it rain, is it going to snow, how cold or hot will it be, do I need a jacket or an umbrella, the forecast for Saturday or the weekend, is there a storm or a weather warning, air quality today.",
     "library_browse": "See what the OFFLINE library on this server holds, shelf by shelf, without the internet: list the categories and shelves (Survival, Medicine, Cooking, History by era, Literature by era, Philosophy and religion, Military …), list the books, cookbooks, manuals and documents filed on a shelf, and find a book or document by its title or author. Use for: what do you have on a subject, do we have a certain book, anything by an author, show me the cookbooks, what is in the history section, which shelf is something on.",
     "read_file": "Read a file from disk and return its contents. View source code, config files, logs. Supports an optional line range (offset/limit) for large files.",
@@ -153,7 +160,6 @@ BUILTIN_TOOL_DESCRIPTIONS: Dict[str, str] = {
     "manage_reminders": "Reminders for the user: remind me to do something at a time, tomorrow, tonight, every day or every week; show upcoming reminders; mark one done, snooze it, move it or cancel it.",
     "manage_trackers": "Trackers for habits and numbers the user follows over time: log water, steps, weight, mood, sleep, exercise, medication taken; start a new tracker; show the streak and the last days.",
     "manage_boards": "Boards for collecting ideas like pinning: save links, pictures and notes to a board for a project such as decorating, recipes, gifts, outfits, a party or a trip; show a board.",
-    "manage_kitchen": "Food recipes and cooking (the Kitchen): save a recipe to the cookbook, follow along with a recipe step by step while cooking or baking, convert an old or historical recipe (a teacup, butter the size of an egg, a quick oven) to modern measures, cups to grams, Fahrenheit to Celsius, show a saved recipe.",
     "manage_library": "Add documents to the offline reference library (the survival library) so they can be searched later: PDF manuals, guides and books from a link on the internet or from PDFs the user uploaded in the chat; list what has been added; remove a document.",
     "manage_projects": "Code projects on this server: create a new app or project, clone a git or GitHub repository, open a project so this chat works in it (file tools and shell), list projects, show git status. Use when the user wants to build, start, continue, pull or open an app, project, repo or codebase.",
     "manage_apps": "Host and deploy apps on this server: turn a project's start command into a service that keeps running, restarts after crashes and reboots, and gets an HTTPS address for the phone and other PCs over Tailscale. List running apps, status, logs, restart, stop, remove. Use for deploy, host, serve, run permanently, make it available, is my app up, app logs.",
@@ -468,10 +474,6 @@ class ToolIndex:
         frozenset({"board", "boards", "pin this", "pin it", "pin these", "pinterest", "mood board",
                    "moodboard", "save this idea", "collect ideas", "inspiration", "ideas for"}):
             {"manage_boards"},
-        frozenset({"recipe", "recipes", "receipt for", "cookbook", "cook book", "follow along", "cook this", "bake this",
-                   "let's cook", "let's bake", "help me cook", "help me bake", "modern conversion", "modern measures",
-                   "convert this recipe", "in grams", "in metric"}):
-            {"manage_kitchen"},
         # Workbench: projects, hosted apps, other machines, other agents.
         frozenset({"project", "projects", "repo", "repository", "codebase", "clone", "git clone",
                    "new app", "build an app", "build me", "start a new", "scaffold", "open the app",
@@ -526,6 +528,19 @@ class ToolIndex:
                    "azimuth", "how far is", "how far from", "how far away", "distance from", "distance between", "distance to",
                    "as the crow flies", "straight line distance", "elevation of", "what time zone"}):
             {"map_position"},
+        frozenset({"what county", "which county", "how high is", "how tall is mount", "height of the ground", "elevation gain", "elevation at",
+                   "elevation profile", "how much climbing", "how steep", "nearest water", "nearest spring", "nearest hospital", "nearest town",
+                   "nearest lake", "nearest creek", "nearest airport", "closest water", "closest hospital", "closest town", "line of sight",
+                   "can i see", "radio reach", "magnetic declination", "declination", "high tide", "low tide", "tide table", "tide times", "tide chart", "tides", "the tide", "zip code", "postal code", "what town is zip"}):
+            {"map_lookup"},
+        frozenset({"best time to fish", "best times to fish", "when should i fish", "go fishing", "fishing forecast", "bite times", "solunar", "good day for fishing",
+                   "good day to fish", "best time to hunt", "best times to hunt", "hunting forecast", "when will the deer", "deer movement", "in the stand",
+                   "striper fishing", "bass fishing", "trout fishing", "surf fishing", "fishing tomorrow", "hunting tomorrow", "fishing this weekend"}):
+            {"outdoor_times"},
+        frozenset({"what plane", "which plane", "plane is that", "plane overhead", "flying over", "over the house", "overhead right now", "what ship", "which ship",
+                   "ship is that", "boat is that", "on the sound", "omnidex", "skydex", "seadex", "catch today", "caught today", "space station pass", "iss pass",
+                   "iss over"}):
+            {"omnidex"},
         frozenset({"sunrise", "sunset", "sun rise", "sun set", "sunup", "sundown", "sun come up", "sun comes up", "sun go down",
                    "sun goes down", "get dark", "gets dark", "getting dark", "until dark", "before dark", "first light", "last light",
                    "civil twilight", "nautical twilight", "astronomical twilight", "hours of daylight", "how much daylight",
@@ -566,9 +581,35 @@ class ToolIndex:
             {"paper_search"},
         frozenset({"wolfram", "integrate ", "integral of", "derivative of", "differentiate", "solve for", "solve the equation",
                    "factor the", "roots of", "eigenvalue", "standard deviation of", "probability of", "monthly payment",
-                   "mortgage payment", "loan payment", "compound interest", "amortization", "molar mass", "half-life of",
-                   "calories in", "how many calories", "grams of protein in", "nutrition facts for"}):
+                   "mortgage payment", "loan payment", "compound interest", "amortization", "molar mass", "half-life of"}):
             {"ask_wolfram"},
+        frozenset({"calories in", "how many calories", "calories does", "grams of protein in", "how much protein", "protein in",
+                   "nutrition facts", "nutritional information", "nutritional value", "macros for", "macros in", "carbs in",
+                   "how much sugar", "how much sodium", "how much fat", "how much fibre", "how much fiber", "how much iron",
+                   "how much potassium", "how much caffeine", "high in protein", "high in sugar", "high in sodium"}):
+            {"food_facts"},
+        frozenset({"recalled", "recall on", "recalls on", "recall for", "recalls for", "any recalls", "a recall", "safety recall",
+                   "product recall", "food recall", "vehicle recall", "car recall", "under recall", "recall notice"}):
+            {"recall_check"},
+        frozenset({"court case", "court cases", "court records", "court record", "lawsuit", "lawsuits", "been sued", "sued",
+                   "suing", "bankruptcy", "bankruptcies", "docket", "indicted", "indictment", "court opinion", "court opinions",
+                   "court ruling", "court decision", "case law", "federal court", "supreme court", "appeals court"}):
+            {"court_records"},
+        frozenset({"senator", "senators", "congressman", "congresswoman", "my representative", "who represents", "in congress",
+                   "did congress", "has congress", "bill in congress", "became law", "signed into law", "new laws", "new law",
+                   "executive order", "executive orders", "federal register", "proposed rule", "final rule", "open for comment",
+                   "comment period", "campaign finance", "campaign contributions", "campaign donations", "campaign money",
+                   "political donations", "donated to", "donors", "super pac", "war chest", "fundraising", "federal contracts",
+                   "federal contract", "government contracts", "federal grants", "federal spending", "crime rate", "crime rates",
+                   "crime statistics", "crime stats", "violent crime", "property crime", "murder rate", "how safe is",
+                   "inflation", "inflation rate", "consumer price index", "cpi", "unemployment", "unemployment rate",
+                   "jobs report", "national debt", "federal debt", "price of gas", "price of eggs", "price of milk",
+                   "cost of living", "tuition", "acceptance rate", "admission rate", "graduation rate", "college scorecard",
+                   "national park", "national parks", "park service", "asteroid", "asteroids", "astronomy picture",
+                   "solar flare", "solar storm", "northern lights", "space weather", "who is calling from", "robocall",
+                   "robocalls", "scam call", "spam call", "who called me", "calling from", "keeps calling", "raised for",
+                   "status of hr", "status of h.r.", "status of the bill", "his campaign", "her campaign", "their campaign"}):
+            {"gov_data"},
         frozenset({"weather", "weather forecast", "the forecast", "forecast for", "will it rain", "going to rain", "chance of rain",
                    "is it raining", "will it snow", "going to snow", "chance of snow", "how hot", "how cold", "how warm",
                    "temperature outside", "temperature today", "temperature tomorrow", "need a jacket", "need a coat",
@@ -656,7 +697,7 @@ class ToolIndex:
                    "dark mode", "light mode", "toggle"}):
             {"ui_control"},
         # Model Shopper (model serving) intent — "stop the model", "what's running",
-        # etc. The bare word "cookbook" is NOT here any more: it means the Kitchen.
+        # etc. The bare word "cookbook" is NOT here any more: it means food (the Kitchen app).
         # The two old phrases stay because nobody stops a food cookbook.
         frozenset({"model shopper", "shopper", "kill cookbook", "stop cookbook",
                    "stop the model", "kill the model", "kill my model",

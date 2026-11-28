@@ -84,9 +84,10 @@ def tool_list() -> str:
         from src.tool_index import BUILTIN_TOOL_DESCRIPTIONS
         missing = lookup_tools.unavailable()
         names = [name for name in (
-            "web_search", "web_fetch", "news_search", "find_places", "medicine_info", "paper_search", "ask_wolfram", "library_search",
-            "weather", "sun_moon", "date_math", "convert_units", "map_position", "translate", "identify_photo", "manage_lists",
-            "manage_reminders", "manage_trackers", "manage_notes", "manage_calendar", "manage_kitchen", "manage_memory",
+            "web_search", "web_fetch", "news_search", "find_places", "medicine_info", "paper_search", "ask_wolfram", "court_records", "gov_data",
+            "food_facts", "recall_check", "library_search",
+            "weather", "sun_moon", "date_math", "convert_units", "map_position", "map_lookup", "outdoor_times", "omnidex", "translate", "identify_photo", "manage_lists",
+            "manage_reminders", "manage_trackers", "manage_notes", "manage_calendar", "manage_memory",
             "generate_image", "list_emails", "send_email", "create_document", "bash", "read_file") if name not in missing]
         lines = []
         for name in names:

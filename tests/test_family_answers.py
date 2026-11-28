@@ -622,11 +622,11 @@ def test_one_tap_and_no_sheet_that_asks_what_to_do_with_a_photo():
 def test_there_is_a_plain_line_for_every_tool_and_a_card_for_every_answer():
     labels = set(re.findall(r"^\s+(\w+): '[^']+…'", HOME_JS[HOME_JS.index("const TOOL_LABEL = {"):HOME_JS.index("};", HOME_JS.index("const TOOL_LABEL = {"))], re.M))
     labels |= set(re.findall(r"(\w+): '[^']+…'", HOME_JS[HOME_JS.index("const TOOL_LABEL = {"):HOME_JS.index("};", HOME_JS.index("const TOOL_LABEL = {"))]))
-    for tool in ("manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_kitchen", "manage_memory", "manage_calendar",
+    for tool in ("manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_memory", "manage_calendar",
                  "web_search", "web_fetch", "library_search", "library_browse", "generate_image", "translate", "convert_units", "map_position",
                  "sun_moon", "date_math", "weather", "identify_photo", "trigger_research"):
         assert tool in labels, tool
-    for kind in ("weather", "sun", "result", "translation", "list", "identification", "reading", "description", "recipe", "notice"):
+    for kind in ("weather", "sun", "result", "translation", "list", "identification", "reading", "description", "notice"):
         assert f"card.type === '{kind}'" in HOME_JS, kind
     sentences = re.findall(r"'([A-Z][^'\n]{10,})'", HOME_JS) + re.findall(r"`([A-Z][^`\n]{10,})`", HOME_JS)
     assert len(sentences) > 60

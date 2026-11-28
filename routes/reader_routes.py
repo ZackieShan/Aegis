@@ -1,4 +1,4 @@
-"""The reader and the kitchen.
+"""The reader.
 
     GET    /api/reader/where                       which links are library links (for pages that show them)
     GET    /api/reader/shelf                       kept, recent, latest highlights
@@ -19,13 +19,6 @@
     GET    /api/reader/shelves/contents?shelf=…    what is on one: collections, books, documents (q=, offset=)
     GET    /api/reader/find?q=…                    books and documents by title or author
 
-    GET    /api/kitchen/recipes                    the cookbook
-    POST   /api/kitchen/recipes                    set a recipe out: {"text": …} or {"url": …}
-    GET    /api/kitchen/recipes/{id}
-    PATCH  /api/kitchen/recipes/{id}               title, favourite, year
-    POST   /api/kitchen/recipes/{id}/redo          set it out again from the original
-    DELETE /api/kitchen/recipes/{id}
-
 Everything is the signed-in person's own. The work is in ``services/reader``.
 """
 
@@ -39,7 +32,6 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
 
 from services.reader import ReaderError, content, shelf
-from services.reader import kitchen
 from src.auth_helpers import require_user
 
 logger = logging.getLogger(__name__)
@@ -260,64 +252,5 @@ def setup_reader_routes(memory_manager=None) -> APIRouter:
         found = await asyncio.to_thread(catalogue.find, q[:160], 12)
         below = [] if found else await asyncio.to_thread(lambda: catalogue.find(q[:160], 6, everything=True))
         return {"items": [_item_view(item) for item in found], "below_cut": [_item_view(item) for item in below]}
-
-    # ── the kitchen ──────────────────────────────────────────────────────
-
-    @router.get("/api/kitchen/recipes")
-    async def kitchen_recipes(request: Request) -> Dict[str, Any]:
-        owner = require_user(request)
-        return {"recipes": await _do(kitchen.all_recipes, owner)}
-
-    @router.post("/api/kitchen/recipes")
-    async def kitchen_add(request: Request, body: dict = Body(...)) -> Dict[str, Any]:
-        """Set a recipe out. ``text`` is the recipe's words; or ``url`` — a
-        library page or a page on the web — and the words are taken from it."""
-        owner = require_user(request)
-        body = body if isinstance(body, dict) else {}
-        text = str(body.get("text") or "").strip()
-        source_title = str(body.get("source_title") or "")[:300]
-        source_url = str(body.get("source_url") or "")[:1000]
-        if not text:
-            link = str(body.get("url") or "").strip()
-            if not link:
-                raise HTTPException(400, "Give the recipe's text, or a link to it.")
-            found = await _do(kitchen.source_text, link)
-            text, source_title, source_url = found["text"], source_title or found["title"], found["url"]
-        try:
-            return await kitchen.add(owner, text, title=str(body.get("title") or ""), source_title=source_title,
-                                     source_url=source_url, year=str(body.get("year") or ""))
-        except ReaderError as exc:
-            raise HTTPException(400, str(exc))
-
-    @router.get("/api/kitchen/recipes/{recipe_id}")
-    async def kitchen_get(request: Request, recipe_id: str) -> Dict[str, Any]:
-        owner = require_user(request)
-        return await _do(kitchen.get, owner, recipe_id)
-
-    @router.get("/api/kitchen/recipes/{recipe_id}/text")
-    async def kitchen_text(request: Request, recipe_id: str) -> PlainTextResponse:
-        owner = require_user(request)
-        recipe = await _do(kitchen.get, owner, recipe_id)
-        return PlainTextResponse(kitchen.as_markdown(recipe), media_type="text/markdown; charset=utf-8")
-
-    @router.patch("/api/kitchen/recipes/{recipe_id}")
-    async def kitchen_update(request: Request, recipe_id: str, body: dict = Body(...)) -> Dict[str, Any]:
-        owner = require_user(request)
-        return await _do(kitchen.update, owner, recipe_id, body if isinstance(body, dict) else {})
-
-    @router.post("/api/kitchen/recipes/{recipe_id}/redo")
-    async def kitchen_redo(request: Request, recipe_id: str) -> Dict[str, Any]:
-        owner = require_user(request)
-        try:
-            return await kitchen.redo(owner, recipe_id)
-        except ReaderError as exc:
-            raise HTTPException(400, str(exc))
-
-    @router.delete("/api/kitchen/recipes/{recipe_id}")
-    async def kitchen_remove(request: Request, recipe_id: str) -> Dict[str, Any]:
-        owner = require_user(request)
-        if not await _do(kitchen.remove, owner, recipe_id):
-            raise HTTPException(404, "That recipe is not in your cookbook.")
-        return {"ok": True}
 
     return router

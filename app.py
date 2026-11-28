@@ -269,6 +269,7 @@ if AUTH_ENABLED:
         "/api/auth/integrations/presets",
         "/api/health",
         "/api/version",
+        "/api/drawer/public",     # app names and addresses only, for other apps' pages to draw the shared drawer
         "/login",
     }
     AUTH_EXEMPT_PREFIXES = ["/static"]
@@ -291,6 +292,21 @@ if AUTH_ENABLED:
         if any(path.startswith(p) for p in AUTH_EXEMPT_PREFIXES):
             return True
         return any(p.match(path) for p in AUTH_EXEMPT_PATTERNS)
+
+    # A page of this app somebody was opening when they turned out not to be signed in: the sign-in page is told,
+    # so that it can send them on afterwards (a phone's home-screen icon for one page, a link to /read).
+    # Only a plain path of ours is ever passed on, and static/login.html checks it again before following it.
+    _SAFE_NEXT_PATH = _re.compile(r"^/(?!/)[A-Za-z0-9_\-./]*$")
+    _SAFE_NEXT_QUERY = _re.compile(r"^[A-Za-z0-9_\-.~%=&+]*$")
+
+    def _login_url(request) -> str:
+        path = request.url.path or "/"
+        if request.method != "GET" or path in ("/", "/login") or not _SAFE_NEXT_PATH.match(path):
+            return "/login"
+        query = request.url.query or ""
+        target = path + ("?" + query if query and _SAFE_NEXT_QUERY.match(query) else "")
+        from urllib.parse import quote
+        return "/login?next=" + quote(target, safe="")
 
     # In-memory token cache: prefix → list[(token_id, token_hash, owner, scopes)]. The DB
     # query was running on every API-bearer request and scanning bcrypt
@@ -465,7 +481,7 @@ if AUTH_ENABLED:
             if not auth_manager.validate_token(token):
                 if path.startswith("/api/"):
                     return JSONResponse(status_code=401, content={"error": "Not authenticated"})
-                return RedirectResponse(url="/login", status_code=302)
+                return RedirectResponse(url=_login_url(request), status_code=302)
 
             # Attach current username to request state for downstream routes
             request.state.current_user = auth_manager.get_username_for_token(token)
@@ -875,7 +891,7 @@ logger.info("Image generation routes initialized")
 from routes.reference_routes import setup_reference_routes
 app.include_router(setup_reference_routes(upload_handler))
 
-# The reader (library documents with a shelf, highlights and notes) and the kitchen (recipes set out for cooking)
+# The reader (library documents with a shelf, highlights and notes)
 from routes.reader_routes import setup_reader_routes
 app.include_router(setup_reader_routes(memory_manager))
 
@@ -884,6 +900,22 @@ from routes.translate_routes import setup_translate_routes
 app.include_router(setup_translate_routes())
 from routes.almanac_routes import setup_almanac_routes
 app.include_router(setup_almanac_routes())
+# Add-ons: optional parts kept in folders of their own (addons/README.md). Nothing here names one.
+import addons as _addons
+_addons.load(app, static_files=_RevalidatingStatic)
+_TIMEOUT_EXEMPT_PREFIXES = _TIMEOUT_EXEMPT_PREFIXES + tuple(_addons.long_paths())
+# The map data on hand: names, boundaries, heights, the compass (services/geo)
+from routes.geo_routes import setup_geo_routes
+app.include_router(setup_geo_routes())
+
+# A plain web search for the other apps in the house (token scope "web:search")
+from routes.websearch_routes import setup_websearch_routes
+app.include_router(setup_websearch_routes())
+from routes.omnidex_routes import setup_omnidex_routes
+app.include_router(setup_omnidex_routes())
+# The app drawer: links between Aegis and the household's other apps (services/drawer, static/drawer.js)
+from routes.drawer_routes import setup_drawer_routes
+app.include_router(setup_drawer_routes())
 from routes.connections_routes import setup_connections_routes
 app.include_router(setup_connections_routes())
 from routes.review_routes import setup_review_routes
@@ -1063,8 +1095,8 @@ async def serve_calendar(request: Request):
 async def serve_cookbook(request: Request):
     return await serve_index(request)
 
-# The Model Shopper was called "Cookbook" and Automations "Recipes" until the
-# Kitchen (real food recipes) arrived. /cookbook stays for old bookmarks.
+# The Model Shopper was called "Cookbook" and Automations "Recipes" until food
+# recipes arrived (they are in the Kitchen app now). /cookbook stays for old bookmarks.
 @app.get("/model-shopper")
 async def serve_model_shopper(request: Request):
     return await serve_index(request)
@@ -1130,10 +1162,7 @@ async def serve_reader(request: Request):
     return serve_html_with_nonce(request, abs_join(BASE_DIR, "static/read.html"))
 
 
-@app.get("/kitchen")
-async def serve_kitchen(request: Request):
-    """The kitchen: recipes set out for cooking from, one step at a time."""
-    return serve_html_with_nonce(request, abs_join(BASE_DIR, "static/kitchen.html"))
+# /kitchen is a forwarding address now (routes/drawer_routes.py): the Kitchen is an app of its own.
 
 
 @app.get("/translate")

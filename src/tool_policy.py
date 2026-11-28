@@ -123,6 +123,9 @@ _COMMON_TOOL_NAMES = {
     "translate",
     "convert_units",
     "map_position",
+    "map_lookup",
+    "outdoor_times",
+    "omnidex",
     "sun_moon",
     "date_math",
     "weather",
@@ -132,6 +135,10 @@ _COMMON_TOOL_NAMES = {
     "medicine_info",
     "paper_search",
     "ask_wolfram",
+    "court_records",
+    "gov_data",
+    "food_facts",
+    "recall_check",
     "manage_library",
     "manage_projects",
     "manage_apps",
@@ -141,7 +148,6 @@ _COMMON_TOOL_NAMES = {
     "manage_reminders",
     "manage_trackers",
     "manage_boards",
-    "manage_kitchen",
     "write_file",
 }
 

@@ -106,8 +106,7 @@ async function renderShelf(query) {
   const body = h('div', {}, loading());
   clear(app,
     h('div', { class: 'topbar' }, h('a', { class: 'icon-btn', href: homeHref(), title: 'Back', 'aria-label': 'Back' }, icon('back')),
-      h('h1', {}, 'Reader', h('span', { class: 'sub' }, 'Read what is in the library. Mark what matters.')),
-      h('a', { class: 'icon-btn', href: '/kitchen', title: 'Kitchen: recipes to cook from', 'aria-label': 'Kitchen' }, icon('pot'))),
+      h('h1', {}, 'Reader', h('span', { class: 'sub' }, 'Read what is in the library. Mark what matters.'))),
     form, results, body);
   if (query) return runSearch(query, results, body);
   const refresh = () => renderShelf('');
@@ -397,6 +396,7 @@ async function openDocument(q) {
   S.item = data.item;
   S.marks = data.marks || [];
   S.original = data.content.original || '';
+  S.editions = data.content.editions || null;
   S.wanted = new URLSearchParams(location.hash.slice(1)).get('mark') || '';     // a highlight to go straight to
   history.replaceState({}, '', S.item.link);          // the address that reopens it, wherever the link came from
   document.title = `${S.item.title} — Reader`;
@@ -438,6 +438,11 @@ function renderReading(data) {
     iconButton('highlight', 'Your highlights in this', marksSheet),
     iconButton('more', 'More', moreSheet));
   const reading = h('article', { class: 'reading' });
+  // The same work is in the library in a better form (a clean e-book of this scan): say so, once, at the top.
+  const better = S.editions && S.editions.better;
+  if (better) reading.append(h('div', { class: 'card', style: { margin: '0 0 14px', padding: '10px 14px' } },
+    h('span', { class: 'muted small' }, 'A cleaner edition of this is in the library: '),
+    h('a', { href: better.link, onclick: linkTo(better.link.replace(/^\/read/, '')) }, better.title)));
   const more = h('div', { class: 'more-pages' });
   app.className = 'page reading-page';
 
@@ -668,7 +673,6 @@ function showBar() {
       const picked = S.pending || capture();
       if (!picked) return;
       const done = sheet({ title: 'With the selected text', onclose: () => { if (!capture()) hideBar(); }, body: h('div', { class: 'stack' },
-        h('button', { class: 'btn block', type: 'button', onclick: () => { done.close(); cook({ text: picked.quote }); } }, icon('pot'), 'Cook from this (set it out as a recipe)'),
         h('button', { class: 'btn block', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(picked.quote); toast('Copied'); } catch (_) { toast('Copying is not allowed here', { bad: true }); } done.close(); } }, icon('copy'), 'Copy')) });
     }));
   document.body.append(bar);
@@ -787,24 +791,13 @@ function moreSheet() {
       const list = sheet({ title: 'Contents', body: h('div', { class: 'contents' }, headings.map((node) => h('a', { href: `#${node.id}`, class: node.tagName === 'H3' ? 'sub' : '', onclick: (event) => { event.preventDefault(); list.close(); node.scrollIntoView(); } }, node.textContent.trim()))) });
     });
   }
-  row('pot', item.kind === 'manual' ? 'Cook from this page' : 'Cook from this (set it out as a recipe)', () => cook({ url: `${item.link.replace(/&page=\d+/, '')}${item.kind === 'manual' ? `&page=${S.item.page || 1}` : ''}` }));
   if (S.original) row('external', item.kind === 'manual' ? 'Open the original document' : "Open in the library's own viewer", null, S.original);
+  ((S.editions && S.editions.copies) || []).forEach((copy) => row('list', `The copy this stands in for: ${copy.title}`, () => go(copy.link.replace(/^\/read/, ''))));
   row('trash', 'Take off my shelf', async () => {
     if (!await confirmSheet(S.marks.length ? `This also removes your ${plural(S.marks.length, 'highlight')} in it.` : 'You can always open it again.', { title: 'Take it off your shelf?', ok: 'Remove', danger: true })) return;
     try { await api(`/api/reader/items/${item.id}`, { method: 'DELETE' }); S.item = null; go(''); } catch (error) { oops(error); }
   });
   Object.assign(panel, sheet({ title: item.title, body: h('div', { class: 'stack' }, rows) }));
-}
-
-// Set something out as a recipe in the kitchen (a model reads it: this takes a little while).
-async function cook(body) {
-  hideBar();
-  const wait = sheet({ title: 'Setting the recipe out…', body: h('div', { class: 'stack' }, h('div', { class: 'loading' }, h('span', { class: 'spinner' })),
-    h('p', { class: 'muted center' }, 'Reading it, working out the measures and breaking it into steps. This can take a minute.')) });
-  try {
-    const recipe = await api('/api/kitchen/recipes', { method: 'POST', body: { source_title: S.item ? S.item.title : '', source_url: S.item ? S.item.link : '', ...body } });
-    location.href = recipe.link;
-  } catch (error) { wait.close(); oops(error); }
 }
 
 // ── start ──────────────────────────────────────────────────────────────────

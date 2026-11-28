@@ -78,7 +78,7 @@ second, and as a **card**: the forecast with its hours, the sun's times, the
 conversion, the translation with a speaker button, the list. Anything the
 quick lane does not read exactly goes to the assistant as before.
 
-Two requests that need several tools at once are done as **one job with fixed
+A request that needs several tools at once is done as **one job with fixed
 steps**, the same way every time:
 
 - **Going out** — *plan a day hike for Saturday near Fernhollow*, *we're going
@@ -87,15 +87,14 @@ steps**, the same way every time:
   the kind of outing, each with a page from the library's manuals), a packing
   list that is saved, and a reminder for the evening before — answered with a
   trip card. *It will be about 6 hours* or *make it Sunday* plans it again.
-- **Dinner** — *what can I make with chicken and rice?*, *walk me through a
-  recipe for pancakes*. The cookbooks in the library are searched, one recipe
-  is chosen and set out in the [Kitchen](reader.md#kitchen) in its own words,
-  what it needs beyond what was named is listed (and put on the shopping list
-  when asked), and a start-by reminder is set when a time to eat was given.
-  When no cookbook has it, that is said before anything from general knowledge.
 
-The model is asked one narrow thing in each (what to pack; which recipe
-fits); the steps themselves are code, so none is skipped.
+The model is asked one narrow thing (what to pack); the steps themselves are
+code, so none is skipped.
+
+(There was a second job, **Dinner**, which found a recipe in the library's
+cookbooks and set it out in Aegis's own kitchen. It went when cooking moved to
+the Kitchen app — see [where the Kitchen went](reader.md#where-the-kitchen-went).
+A cooking question is an ordinary question to the assistant now.)
 
 **Waiting, sources and failure are said plainly.** A model that has to be
 woken says so (*Waking up, about half a minute*). Under an answer is where it
@@ -168,7 +167,7 @@ that, reminders appear on that phone with the app closed.
 
 ## The assistant's tools
 
-Five tools, available to any account whose role includes the *home* group
+Four tools, available to any account whose role includes the *home* group
 (Member and Household do; Guest does not):
 
 | Tool | Does |
@@ -177,11 +176,10 @@ Five tools, available to any account whose role includes the *home* group
 | `manage_reminders` | `add` (`when` in words or ISO, optional `repeat`), `list`, `done`, `snooze`, `update`, `delete` |
 | `manage_trackers` | `create` (`check` / `number` / `scale`), `log`, `show`, `list`, `delete` |
 | `manage_boards` | `pin` (links or a note; creates the board if needed), `create`, `show`, `list`, `delete` |
-| `manage_kitchen` | `save` a recipe (its text, or a link) set out for cooking — kept as written, measures worked out for today, steps to follow one at a time; `show`, `list`, `delete`. See [Reader and Kitchen](reader.md#kitchen) |
 
-The home screen also opens the **Kitchen** (recipes to follow step by step)
-and the **Reader** (read and highlight from the offline library): the two
-buttons under *More* on the first screen, and in the account menu.
+The home screen also opens the **Reader** (read and highlight from the
+offline library), from the account menu — and, in the same menu, every app in
+the [app drawer](drawer.md), the Kitchen among them.
 
 They find a list, tracker or board by the name the person uses ("the grocery
 list" finds *Groceries*). They work in the full app's agent mode as well.
@@ -216,7 +214,7 @@ time zone with each request.
 | Notifications | `services/push.py`, `static/lite/home-sw.js` |
 | The screen | `static/home.html`, `static/lite/home.js`, `static/lite/home.css`, `static/lite/speech.js` |
 | Answers with no model round | `services/direct.py` |
-| Going out, Dinner | `services/outing.py`, `services/dinner.py`, `services/smart_tools.py` |
+| Going out | `services/outing.py`, `services/smart_tools.py` |
 | Photo sorting | `services/identify/` |
 | Waiting, sources, telling people | `services/waiting.py`, `services/search/origin.py`, `services/notify.py` |
 | A card in words, for the full app | `services/cards.py` |

@@ -9,8 +9,9 @@ Open Automations from the sidebar (or the `/automations` command).
 
 ![Pick an automation, schedule it, then build one from a description](media/recipes-howto.gif)
 
-> **Renamed.** This feature used to be called *Recipes*. It was renamed when the
-> [Kitchen](reader.md) arrived, so that "recipe" only ever means food. The old
+> **Renamed.** This feature used to be called *Recipes*. It was renamed so that
+> "recipe" only ever means food (which lives in the Kitchen, an app of its own
+> — see [where the Kitchen went](reader.md#where-the-kitchen-went)). The old
 > `/recipes` command still opens it, and the code and API paths still say
 > `recipes` (`src/recipes.py`, `/api/recipes/…`).
 

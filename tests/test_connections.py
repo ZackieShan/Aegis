@@ -995,9 +995,10 @@ def screen(own_store, monkeypatch):
 
 def test_an_administrator_saves_tries_limits_and_removes_a_key_and_never_sees_it_again(screen, monkeypatch):
     start = screen.get("/api/connections").json()
-    assert [group["id"] for group in start["groups"]] == ["search", "research", "answers"]
+    assert [group["id"] for group in start["groups"]] == ["search", "research", "answers", "records"]
     assert {service["id"]: service["ready"] for service in start["services"]} == {
-        "brave": False, "tavily": False, "serper": False, "google_pse": False, "medicines": True, "papers": True, "wolfram": False}
+        "brave": False, "tavily": False, "serper": False, "google_pse": False, "medicines": True, "papers": True, "wolfram": False,
+        "datagov": True, "courts": False}                      # the government's services work on the shared public key; court dockets need a token
     saved = screen.put("/api/connections/brave", json={"fields": {"api_key": KEY}})
     assert saved.status_code == 200 and KEY not in saved.text
     assert saved.json()["ready"] is True and saved.json()["fields"][0]["shown"] == "••••••abcd" and saved.json()["metered"]["limit"] == 1000

@@ -279,38 +279,33 @@ async def start_song_job(
     session_id: Optional[str] = None,
     seconds: float = 60.0,
     seed: int = -1,
-    bpm: int = 120,
-    language: str = "en",
+    bpm: Optional[int] = None,
+    language: str = "",
     reference_audio: str = "",
+    keyscale: str = "",
+    timesignature: str = "",
+    write: bool = False,
+    instrumental: Optional[bool] = None,
 ) -> str:
-    """Queue an ACE-Step song render and return an Aegis job id (same
-    registry as video/image-edit jobs — /api/video/status polls it, the
-    unified queue shows it, the GPU guard sees it). `reference_audio` names
-    a file already inside ComfyUI's input dir → cover mode."""
-    import httpx
+    """Queue an ACE-Step song and return an Aegis job id (same registry as
+    video/image-edit jobs — /api/video/status polls it, the unified queue
+    shows it, the GPU guard sees it). `reference_audio` names a file already
+    inside ComfyUI's input dir → cover mode.
+
+    With `write`, `tags` is what the person asked for in their own words and
+    the job begins with the songwriter (services/songwriter): the style
+    description, the lyrics unless they gave their own or asked for none, and
+    the tempo, key and time signature. That stage is part of the job, not of
+    the request that starts it: the chat model may have to load first, and
+    the page should not be left holding a request open for it. The job's
+    `song` field carries what was written, for the page to show.
+    Without `write`, `tags` and `lyrics` go to the music model as given."""
     from src import comfyui_workflows, video_generation
 
     if seed is None or seed < 0:
         seed = uuid.uuid4().int % (2**31 - 1)
-    graph = comfyui_workflows.build_audio_graph(
-        model,
-        tags=tags, lyrics=lyrics or "",
-        seconds=float(seconds), seed=int(seed),
-        bpm=int(bpm), language=language or "en",
-        reference_audio=reference_audio or "",
-    )
-    if graph is None:
+    if model not in comfyui_workflows.COMFY_AUDIO_MODELS:
         raise ValueError(f"Unknown ComfyUI audio workflow '{model}'")
-    await make_room(comfyui_workflows.COMFY_AUDIO_MODELS.get(model), model)
-
-    async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=60.0, write=30.0, pool=10.0)) as client:
-        r = await client.post(f"{base_url()}/prompt", json={"prompt": graph, "client_id": "aegis"})
-        if r.status_code != 200:
-            raise ValueError(f"ComfyUI submit failed ({r.status_code}): {r.text[:300]}")
-        envelope = r.json()
-    remote_id = str(envelope.get("prompt_id") or "")
-    if not remote_id:
-        raise ValueError(f"ComfyUI returned no prompt id: {str(envelope)[:200]}")
 
     job_id = uuid.uuid4().hex[:12]
     queue_id = job_queue.add(
@@ -321,11 +316,12 @@ async def start_song_job(
         external_id=job_id,
         meta={"model": model, "engine": "comfyui", "seconds": float(seconds)},
     )
-    video_generation._JOBS[job_id] = {
+    job = video_generation._JOBS[job_id] = {
         "id": job_id,
         "kind": "audio",
         "queue_id": queue_id,
         "status": "queued",
+        "stage": "writing" if write else "queued",
         "prompt": tags,
         "lyrics": bool(lyrics),
         "has_reference": bool(reference_audio),
@@ -334,7 +330,7 @@ async def start_song_job(
         "session_id": session_id,
         "seconds": float(seconds),
         "created": time.time(),
-        "remote_id": remote_id,
+        "remote_id": "",
         "engine": "comfyui",
         "video_url": None,
         "image_id": None,
@@ -342,9 +338,100 @@ async def start_song_job(
         "progress": None,
     }
     video_generation._prune_jobs()
-    asyncio.create_task(_poll_job(job_id, remote_id))
-    logger.info("ComfyUI song job %s queued (%.0fs, lyrics=%s)", job_id, seconds, bool(lyrics))
+    asyncio.create_task(_run_song(job, dict(
+        tags=tags, lyrics=lyrics or "", model=model, seconds=float(seconds), seed=int(seed), bpm=bpm,
+        language=language or "", reference_audio=reference_audio or "", keyscale=keyscale or "",
+        timesignature=timesignature or "", write=bool(write), instrumental=instrumental,
+    )))
+    logger.info("ComfyUI song job %s queued (%.0fs, lyrics=%s, write=%s)", job_id, seconds, bool(lyrics), bool(write))
     return job_id
+
+
+async def _wait_my_turn(job: Dict[str, Any], limit_s: float = 3600.0) -> None:
+    """Wait while a GPU job queued before this one is still live (up to ``limit_s``)."""
+    deadline = time.time() + limit_s
+    while time.time() < deadline:
+        try:
+            first = job_queue.gpu_busy()
+        except Exception:
+            return
+        if not first or first.get("id") == job.get("queue_id"):
+            return
+        if job.get("cancel_requested") or job.get("status") == "canceled":
+            return
+        job["stage"] = "waiting"
+        await asyncio.sleep(2.0)
+
+
+async def _run_song(job: Dict[str, Any], want: Dict[str, Any]) -> None:
+    """A song job from start to finish: write the song if asked, hand it to ComfyUI, wait for the audio."""
+    import httpx
+    from src import comfyui_workflows, video_generation
+
+    try:
+        if want["write"] and not want["reference_audio"]:
+            from services import songwriter
+            # The words are written by the chat model, on the GPU. If a render that came first still holds it,
+            # wait for that render: the song would have waited behind it anyway, and loading the chat model
+            # beside a render is how renders get pushed out.
+            await _wait_my_turn(job)
+            if job.get("cancel_requested") or job.get("status") == "canceled":
+                job["status"] = "canceled"
+                video_generation._mirror_queue(job)
+                return
+            job["stage"] = "writing"
+            song = await songwriter.write(
+                job.get("owner"), want["tags"], lyrics=want["lyrics"], seconds=want["seconds"],
+                instrumental=want["instrumental"], bpm=want["bpm"], keyscale=want["keyscale"],
+                timesignature=want["timesignature"], language=want["language"],
+            )
+        else:
+            from services import songwriter
+            found = songwriter.style_of(want["tags"]) or (120, "C major")
+            song = {
+                "title": "", "tags": want["tags"], "lyrics": want["lyrics"], "written": False,
+                "bpm": want["bpm"] or found[0], "keyscale": songwriter.key_of(want["keyscale"]) or found[1],
+                "timesignature": songwriter.time_of(want["timesignature"]) or "4",
+                "language": want["language"] or "en", "instrumental": not want["lyrics"],
+            }
+        if job.get("cancel_requested") or job.get("status") == "canceled":
+            job["status"] = "canceled"
+            video_generation._mirror_queue(job)
+            return
+        job["song"] = {k: song[k] for k in ("title", "tags", "lyrics", "bpm", "keyscale", "timesignature", "language", "instrumental", "written")}
+        job["lyrics"] = bool(song["lyrics"]) and not song["instrumental"]
+        if song.get("title"):
+            job["prompt"] = "%s — %s" % (song["title"], song["tags"])
+        elif song.get("written"):
+            job["prompt"] = song["tags"]
+        # What was sung, kept with the track in the gallery
+        job["caption"] = "" if song["instrumental"] else song["lyrics"]
+        job["stage"] = "queued"
+
+        graph = comfyui_workflows.build_audio_graph(
+            want["model"],
+            tags=song["tags"], lyrics=song["lyrics"] or "",
+            seconds=want["seconds"], seed=want["seed"],
+            bpm=int(song["bpm"]), language=song["language"] or "en",
+            reference_audio=want["reference_audio"],
+            keyscale=song["keyscale"], timesignature=song["timesignature"],
+        )
+        await make_room(comfyui_workflows.COMFY_AUDIO_MODELS.get(want["model"]), want["model"])
+        async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10.0, read=60.0, write=30.0, pool=10.0)) as client:
+            r = await client.post(f"{base_url()}/prompt", json={"prompt": graph, "client_id": "aegis"})
+            if r.status_code != 200:
+                raise ValueError(f"ComfyUI submit failed ({r.status_code}): {r.text[:300]}")
+            remote_id = str(r.json().get("prompt_id") or "")
+        if not remote_id:
+            raise ValueError("ComfyUI returned no prompt id")
+        job["remote_id"] = remote_id
+    except Exception as e:
+        logger.exception("song job %s could not be started", job.get("id"))
+        job["error"] = f"The song could not be started: {str(e)[:300]}"
+        job["status"] = "error"
+        video_generation._mirror_queue(job)
+        return
+    await _poll_job(job["id"], remote_id)
 
 
 async def start_narrate_job(
@@ -612,7 +699,12 @@ async def _poll_job(job_id: str, remote_id: str, deadline_s: float = _JOB_DEADLI
                     job["status"] = "error"
                     return
                 ext = fileinfo["filename"].rsplit(".", 1)[-1].lower()
-                await asyncio.to_thread(video_generation.finish_job_bytes, job, vr.content, ext)
+                raw = vr.content
+                if job.get("kind") == "audio" and "song" in job:
+                    from src import audio_finish
+                    job["stage"] = "finishing"
+                    raw, ext = await asyncio.to_thread(audio_finish.finish, raw, ext)
+                await asyncio.to_thread(video_generation.finish_job_bytes, job, raw, ext)
                 await free_vram()
                 return
         job["error"] = f"Video generation exceeded the {int(deadline_s) // 60}-minute cap"

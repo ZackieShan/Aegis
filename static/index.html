@@ -904,12 +904,6 @@
           </svg>
           <span class="grow">Calendar</span>
         </div>
-        <a class="list-item" id="tool-kitchen-link" href="/kitchen" title="Kitchen: recipes set out for cooking — old measures translated, step by step" style="text-decoration:none;color:inherit;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.5;">
-            <path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-5z"/><path d="M3 11h18"/><path d="M9 7V5"/><path d="M12 7V4"/><path d="M15 7V5"/>
-          </svg>
-          <span class="grow">Kitchen</span>
-        </a>
         <a class="list-item" id="tool-reader-link" href="/read" title="Reader: read what is in the offline library, highlight, take notes, and give what matters to memory" style="text-decoration:none;color:inherit;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.5;">
             <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>
@@ -934,6 +928,12 @@
           </svg>
           <span class="grow">Memory</span>
         </a>
+        <div class="list-item" id="tool-apps-btn" role="button" tabindex="0" data-aegis-drawer-open title="Other apps in this house: OmniDex and anything else hosted here or linked — each its own app, one tap away">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0;opacity:0.5;" aria-hidden="true">
+            <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
+          </svg>
+          <span class="grow">Other apps</span>
+        </div>
         <!-- The workshop: everything that runs the server rather than helps a person. Administrators only
              (the server writes data-admin on <html>; see style.css), folded away until opened. -->
         <div class="workshop-group" id="workshop-group" data-admin-only>
@@ -2737,6 +2737,8 @@
 <script type="module" src="/static/app.js?v=20260630mdfontsize"></script>  <!-- app.js must be LAST -->
 <script type="module" src="/static/js/init.js"></script>
 <script type="module" src="/static/js/a11y.js"></script>
+<script src="/static/drawer.js" data-button="none" data-corner="bottom-left" defer></script>
+<script type="module" src="/static/js/appsDrawer.js"></script>
 <script nonce="{{CSP_NONCE}}">if('serviceWorker' in navigator){navigator.serviceWorker.register('/static/sw.js').catch(()=>{});}</script>
 </body>
 </html>

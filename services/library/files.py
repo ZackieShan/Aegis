@@ -23,6 +23,7 @@ unsure.
 from __future__ import annotations
 
 import hashlib
+import html
 import logging
 import os
 import re
@@ -309,14 +310,36 @@ def name_title(file_name: str) -> str:
 
 def is_code_name(file_name: str) -> bool:
     """A file named by a number or a reference code rather than by its title."""
-    stem = _COPY_COUNTER.sub("", os.path.splitext(str(file_name).rsplit("/", 1)[-1])[0]).strip()
+    return is_code(os.path.splitext(str(file_name).rsplit("/", 1)[-1])[0])
+
+
+def is_code(text: str) -> bool:
+    """Is this a number or a reference code rather than a title?"""
+    stem = _COPY_COUNTER.sub("", str(text)).strip()
     squeezed = stem.replace(" ", "")
     if not squeezed:
         return False
     if _CODE_CAPITALS.match(squeezed) or _CODE_NUMBERED.match(squeezed):
         return True
+    if re.search(r"[A-Za-z]{4,}", stem):
+        return False                                   # it has a word in it: "FM 3-05.70 (2002-05) Survival" is a title with a number
     digits = sum(char.isdigit() for char in squeezed)
     return len(squeezed) >= 6 and digits * 10 >= len(squeezed) * 4        # mostly a number: "2410.18089v1", "cia-rdp96-00788r…"
+
+
+_TITLE_JOINS = (" — ", " – ", " - ")
+
+
+def said_once(title: str) -> str:
+    """``A — A`` is ``A``: publishers that build a title from a number and a
+    name write a document that has no number as its name twice (and cut the
+    first one short). The fuller half is kept."""
+    for join in _TITLE_JOINS:
+        first, found, second = title.partition(join)
+        first, second = first.strip(), second.strip()
+        if found and len(first) >= 8 and second.casefold().startswith(first.casefold().rstrip(" .…")):
+            return second
+    return title
 
 
 def tidy_title(meta_title: str, first_text: str, file_name: str) -> str:
@@ -325,13 +348,14 @@ def tidy_title(meta_title: str, first_text: str, file_name: str) -> str:
     a file named by a reference code, the title followed by that code."""
     from . import manuals
 
-    title = re.sub(r"\s+", " ", str(meta_title or "")).strip()
+    title = re.sub(r"\s+", " ", html.unescape(str(meta_title or ""))).strip()
+    title = said_once(title)
     if title.lower().startswith("microsoft word - "):
         title = title[17:].strip()
     named = name_title(file_name)
     coded = is_code_name(file_name)
     junk = (len(title) < 4 or manuals._JUNK_TITLE.search(title) or manuals._BOILERPLATE_LINE.search(title)
-            or is_code_name(title) or re.fullmatch(r"[\W\d_]+", title))
+            or is_code(title) or re.fullmatch(r"[\W\d_]+", title))
     if junk:
         title = "" if coded else named
     if not title:
@@ -423,12 +447,14 @@ def scan(progress: Optional[Callable[[str], None]] = None, ocr: bool = False, wo
                 stat = path.stat()
                 row = known.get(relative)
                 if row is not None and row["size"] == stat.st_size and abs(row["mtime"] - stat.st_mtime) < 1:
+                    # A second copy whose first copy has since been deleted is the copy now: read it in.
+                    orphaned = row["state"] == "same" and bool(row["same_as"]) and not (base / row["same_as"]).is_file()
                     wants_ocr = False
                     if ocr and row["state"] == "indexed" and kind_of(relative) == "pdf":
                         doc = conn.execute("SELECT pages, text_pages, ocr_pages FROM docs WHERE book = ? AND path = ?",
                                            (BOOK, relative)).fetchone()
                         wants_ocr = bool(doc and doc["pages"] and doc["text_pages"] * 2 < doc["pages"] and not doc["ocr_pages"])
-                    if not wants_ocr:
+                    if not wants_ocr and not orphaned:
                         summary["unchanged"] += 1
                         continue
                 todo.append((relative, path, stat))

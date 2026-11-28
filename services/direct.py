@@ -443,7 +443,7 @@ async def _lists(text: str, owner: Optional[str]) -> Optional[Direct]:
     if add:
         if re.match(r"(?:the |all the )?(?:ingredients|things|what (?:i|we) need|what(?:'s| is) missing|missing (?:things|ingredients))\b.{0,6}\b(?:for|from)\b",
                     add.group("items"), re.I):
-            return None                                  # "the ingredients for the stew": a recipe has to be read (services/dinner.py)
+            return None                                  # "the ingredients for the stew": not an item for a list — the assistant has to work out what they are
         items = list_items(add.group("items"))
         if not items or len(items) > 30 or any(len(item) > 120 for item in items):
             return None

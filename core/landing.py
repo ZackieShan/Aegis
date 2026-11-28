@@ -3,7 +3,7 @@
 Two screens, one line between them:
 
 * the **family screen** (``/home``) — chat that does things, lists, reminders, trackers, boards and the
-  pages a card opens (Kitchen, Reader, Translate, Almanac, the memory page). Everyone can use it.
+  pages a card opens (Reader, Translate, Almanac, the memory page). Everyone can use it.
 * the **full app** (``/``, "the workshop") — everything else, including the server's own controls. It is
   the administrator's. An administrator can let one person in (``allow_full_app``), and that person
   gets it without the controls.

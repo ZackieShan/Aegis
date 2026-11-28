@@ -7522,9 +7522,14 @@ const COMMANDS = {
   kitchen: {
     alias: ['cooking', 'cook'],
     category: 'Tools',
-    help: 'Open the Kitchen: food recipes set out for cooking, one step at a time',
-    handler: () => { window.location.href = '/kitchen'; return true; },
-    usage: '/kitchen'
+    help: 'Open the Kitchen app: the household\'s cookbooks and saved recipes (name a dish to look for it straight away)',
+    handler: (args) => {
+      // The Kitchen is an app of its own; /kitchen on this server forwards to it.
+      const dish = (Array.isArray(args) ? args.join(' ') : String(args || '')).trim();
+      window.location.href = dish ? `/kitchen?q=${encodeURIComponent(dish)}` : '/kitchen';
+      return true;
+    },
+    usage: '/kitchen [dish]'
   },
   translate: {
     alias: ['translator', 'tr'],

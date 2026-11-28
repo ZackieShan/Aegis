@@ -14,7 +14,8 @@ public profile endpoints across common sites.
 
 Intended for authorized OSINT / security research, due diligence, and
 investigation of information that is already public. It does not bypass
-authentication, scrape private data, or perform intrusive scanning.
+authentication or scrape private data. The one scanner (nmap, in ``osint_local``)
+is held to private and tailnet addresses: your own network.
 """
 
 import asyncio
@@ -31,6 +32,8 @@ from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import osint_local as _local  # noqa: E402  — the programs installed on this server (Maigret, Holehe, dnstwist, ExifTool, sslscan, nmap…)
 
 server = Server("osint")
 
@@ -557,7 +560,7 @@ async def list_tools() -> list[Tool]:
                 "number": {"type": "string", "description": "Phone number, ideally +countrycode…"},
                 "region": {"type": "string", "description": "2-letter region (e.g. US) if no + prefix"},
             }, ["number"])),
-    ]
+    ] + [Tool(name=name, description=about, inputSchema=_obj(props, required)) for name, about, props, required, _run in _local.SPECS]
 
 
 _DISPATCH = {
@@ -572,6 +575,7 @@ _DISPATCH = {
     "osint_password_check": lambda a: _password_check(a.get("password", "")),
     "osint_phone": lambda a: _phone(a.get("number", ""), a.get("region", "")),
 }
+_DISPATCH.update({name: run for name, _about, _props, _required, run in _local.SPECS})
 
 
 @server.call_tool()

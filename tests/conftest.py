@@ -5,6 +5,8 @@ import types
 import importlib.util
 from unittest.mock import MagicMock
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Importing core.database below runs init_db() at import time, and its default
@@ -41,6 +43,9 @@ os.environ.setdefault("AEGIS_WEATHER_DISABLED", "1")
 # Connected services (services/connections): no test reads the real keys or asks an
 # outside service. Their own tests point the store at a temp folder and clear this.
 os.environ.setdefault("AEGIS_CONNECTIONS_DISABLED", "1")
+# Add-ons (addons/): whatever happens to be installed on this machine must not change a test of Aegis.
+# An add-on's own tests import it by name; the loader's tests point it at a folder of their own.
+os.environ.setdefault("AEGIS_ADDONS", "off")
 
 # Pre-import real heavy modules BEFORE any test file's module-level stubs can
 # replace them with MagicMock. Some test files (e.g. test_llm_core_sanitize_*)
@@ -117,3 +122,31 @@ def pytest_collection_modifyitems(config, items):
         path = getattr(item, "path", None) or item.fspath
         for marker_name in markers_for_path(path):
             item.add_marker(getattr(pytest.mark, marker_name))
+
+
+@pytest.fixture(autouse=True)
+def _no_live_comfyui():
+    """No test talks to a ComfyUI that happens to be running on this machine.
+
+    "Automatic" picture and video models are chosen with ComfyUI first when it is up (src/media_choice), so on a
+    box where the engine is running a test that makes a picture would otherwise be sent to the real one. A test
+    about that choice says what ComfyUI offers itself.
+
+    Set and restored by hand, not with the ``monkeypatch`` fixture: asking for it here would create it before
+    every test's own fixtures, and so undo a test's environment changes AFTER that test's own teardown instead
+    of before it (tests that reload a module from the restored environment depend on the usual order)."""
+    try:
+        from src import media_choice
+    except Exception:
+        yield
+        return
+
+    async def down():
+        return False
+
+    original = media_choice.comfy_up
+    media_choice.comfy_up = down
+    try:
+        yield
+    finally:
+        media_choice.comfy_up = original

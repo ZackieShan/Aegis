@@ -125,8 +125,9 @@ def test_a_handful_of_everyday_tools_and_one_folded_workshop():
     section = _tools_section()
     workshop_at = section.index('id="workshop-group"')
     everyday = re.findall(r'class="list-item" id="(tool-[\w-]+)"', section[:workshop_at])
-    assert everyday == ["tool-gallery-btn", "tool-notes-btn", "tool-calendar-btn", "tool-kitchen-link", "tool-reader-link",
-                        "tool-translate-link", "tool-almanac-link", "tool-mind-link"]
+    assert everyday == ["tool-gallery-btn", "tool-notes-btn", "tool-calendar-btn", "tool-reader-link",
+                        "tool-translate-link", "tool-almanac-link", "tool-mind-link",
+                        "tool-apps-btn"]                     # one row for every other app: the shared drawer, not a row each
     inside = re.findall(r'class="list-item" id="(tool-[\w-]+)"', section[workshop_at:])
     assert inside == ["tool-cookbook-btn", "tool-engine-btn", "tool-control-btn", "tool-research-btn", "tool-compare-btn", "tool-recipes-btn",
                       "tool-tasks-btn", "tool-library-btn", "tool-memory-btn", "tool-theme-btn", "tool-people-link"]

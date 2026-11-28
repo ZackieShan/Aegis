@@ -818,6 +818,14 @@ def hunyuanvideo15_t2v_graph(
     }
 
 
+# What the ACE-Step 1.5 text encoder accepts (TextEncodeAceStepAudio1.5).
+ACE_TIME_SIGNATURES = ("2", "3", "4", "6")
+ACE_KEYSCALES = tuple(
+    f"{root} {quality}" for quality in ("major", "minor")
+    for root in ("C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B")
+)
+
+
 def acestep15_song_graph(
     tags: str,
     lyrics: str = "",
@@ -826,13 +834,24 @@ def acestep15_song_graph(
     bpm: int = 120,
     language: str = "en",
     reference_audio: str = "",
+    keyscale: str = "C major",
+    timesignature: str = "4",
 ) -> Dict[str, Any]:
     """ACE-Step 1.5 XL turbo text-to-song (music + vocals when lyrics are
     given), per the bundled audio_ace_step1_5_xl_turbo template: 8-step euler
-    at cfg 1 with AuraFlow shift 3, negative from ConditioningZeroOut, MP3
-    out. `tags` is the style line ("dreamy indie pop, female vocals, 90 BPM");
-    empty `lyrics` yields an instrumental. The encoder's duration must match
-    the latent seconds or the structure planner writes past the clip.
+    at cfg 1 with AuraFlow shift 3, negative from ConditioningZeroOut.
+    `tags` is the style line ("dreamy indie pop, female vocals, warm analog
+    synths": style, not tempo or key, which have their own inputs); empty
+    `lyrics` yields an instrumental. The encoder's duration must match the
+    latent seconds or the structure planner writes past the clip.
+
+    `bpm`, `keyscale` ("E minor") and `timesignature` ("4", "3", "6", "2")
+    belong to the song: 120 BPM in C major for everything makes a punk song
+    and a lullaby march to the same drum. services/songwriter picks them.
+
+    The sound leaves as FLAC, 6 dB down: the decoder's peaks run past full
+    scale and an MP3 written straight from it is clipped. Aegis brings it to
+    a listening level and encodes it once (src/audio_finish).
 
     `reference_audio` (a filename inside ComfyUI/input) switches on COVER
     mode: LoadAudio → VAEEncodeAudio (the ACE 1.5 VAE) → ReferenceTimbreAudio
@@ -863,9 +882,9 @@ def acestep15_song_graph(
             "seed": seed,
             "bpm": int(bpm),
             "duration": seconds,
-            "timesignature": "4",
+            "timesignature": timesignature if timesignature in ACE_TIME_SIGNATURES else "4",
             "language": language or "en",
-            "keyscale": "C major",
+            "keyscale": keyscale if keyscale in ACE_KEYSCALES else "C major",
             "generate_audio_codes": not reference_audio,
             "cfg_scale": 2.0,
             "temperature": 0.85,
@@ -884,8 +903,9 @@ def acestep15_song_graph(
             "sampler_name": "euler", "scheduler": "simple", "denoise": 1,
         }},
         "9": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["8", 0], "vae": ["2", 0]}},
-        "10": {"class_type": "SaveAudioMP3", "inputs": {
-            "audio": ["9", 0], "filename_prefix": "aegis/song", "quality": "V0",
+        "14": {"class_type": "AudioAdjustVolume", "inputs": {"audio": ["9", 0], "volume": -6}},
+        "10": {"class_type": "SaveAudio", "inputs": {
+            "audio": ["14", 0], "filename_prefix": "aegis/song",
         }},
     }
     if reference_audio:
@@ -1378,6 +1398,11 @@ _LTX2_COMPANIONS = [
 # shows up as an absent option instead of a mid-render crash. An optional
 # "any_of" lists interchangeable alternatives (e.g. weight tiers of the same
 # model): one complete group must exist on top of required_files.
+# A video entry with "needs_image" is an image-to-video graph: it starts from a
+# still and cannot run without one. Every other video entry is text-to-video
+# and takes no still. (What a workflow can do is a fact about its graph, so it
+# is stated here; guessing it from the model's name called the text-to-video
+# LTX-2 graphs image-to-video, and they could then be started neither way.)
 COMFY_VIDEO_MODELS: Dict[str, Dict[str, Any]] = {
     "comfy-wan2.2-t2v": {
         "builder": wan22_t2v_graph,
@@ -1392,6 +1417,7 @@ COMFY_VIDEO_MODELS: Dict[str, Dict[str, Any]] = {
     "comfy-wan2.2-i2v": {
         "builder": wan22_i2v_graph,
         "label": "Wan2.2 I2V 14B fp8 — animate a still (ComfyUI)",
+        "needs_image": True,
         "required_files": [
             WAN_I2V_FP8_HIGH,
             WAN_I2V_FP8_LOW,
@@ -1412,6 +1438,7 @@ COMFY_VIDEO_MODELS: Dict[str, Dict[str, Any]] = {
     "comfy-hunyuanvideo1.5-i2v": {
         "builder": hunyuanvideo15_i2v_graph,
         "label": "HunyuanVideo 1.5 720p I2V — animate a still (ComfyUI)",
+        "needs_image": True,
         "required_files": [
             "video/hunyuanvideo1.5_720p_i2v_cfg_distilled_fp8_scaled.safetensors",
             "video/byt5_small_glyphxl_fp16.safetensors",
@@ -1542,6 +1569,11 @@ def available_video_models() -> List[str]:
 def available_image_models() -> List[str]:
     """Comfy image model ids whose required files all exist on disk."""
     return _available(COMFY_IMAGE_MODELS)
+
+
+def video_needs_image(model_id: str) -> bool:
+    """True for a ComfyUI workflow that animates a still (and so cannot run from text alone)."""
+    return bool((COMFY_VIDEO_MODELS.get(model_id) or {}).get("needs_image"))
 
 
 def build_video_graph(model_id: str, **params) -> Optional[Dict[str, Any]]:

@@ -101,6 +101,12 @@ def _bearing_text(bearing: float) -> str:
     return f"{bearing:.1f}° ({compass(bearing)}; {bearing * 6400 / 360:.0f} mils)"
 
 
+def _magnetic(lat: float, lon: float, bearing: float) -> str:
+    from src.agent_tools.geo_tools import magnetic_bearing_text
+
+    return magnetic_bearing_text(lat, lon, bearing)
+
+
 def _place_lines(found: dict) -> str:
     """One place, a labelled line for each thing known about it (so nothing is mistaken for something else)."""
     label = str(found.get("label") or "")
@@ -146,13 +152,14 @@ class MapPositionTool:
                 label, zone, height = places._near(lat, lon)
                 arrived = places.describe(places.Where(lat, lon, label, zone, "latlon", "", height))
                 return _ok(f"{_distance_text(metres)} from {origin.label} on a true bearing of {_bearing_text(degrees % 360)} is:\n"
-                           + _place_lines(arrived) + "\nBearings are true (from the pole); a compass needs the local declination applied.")
+                           + _place_lines(arrived) + f"\nBearings are true (from the pole). On a compass at the start that is {_magnetic(origin.lat, origin.lon, degrees % 360)}.")
             if start and end:
                 first, second = places.resolve(start, owner), places.resolve(end, owner)
                 found = places.between(first, second)
                 lines = [f"{first.label} to {second.label}: {_distance_text(found['metres'])} in a straight line.",
                          f"Bearing to set out on: {_bearing_text(found['bearing'])}. Bearing back: {_bearing_text(found['back_bearing'])}.",
-                         "Bearings are true (from the pole); a compass needs the local declination applied. Distance is over the "
+                         f"Bearings are true (from the pole). On a compass, setting out: {_magnetic(first.lat, first.lon, found['bearing'])}; "
+                         f"coming back: {_magnetic(second.lat, second.lon, found['back_bearing'])}. Distance is over the "
                          "Earth's surface as the crow flies — a road or trail is longer."]
                 for where in (first, second):
                     if where.note:

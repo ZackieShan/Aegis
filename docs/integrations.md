@@ -36,8 +36,10 @@ wins over them.
 | Medicine labels (openFDA, RxNorm) | not needed | A medicine's official US label, a section at a time |
 | Studies and papers (OpenAlex, Crossref) | not needed | Published studies on a question, with abstracts and free full text links |
 | Wolfram\|Alpha | needed | Exact maths and curated facts |
+| US government data (api.data.gov) | not needed | Congress, federal rules, campaign money, spending, crime figures, prices and jobs, colleges, parks, NASA, food facts, recalls. A free key lifts the shared allowance |
+| Court records (CourtListener) | needed for dockets | Federal court cases by party or case name, and the courts' written opinions |
 
-The two that need no key work on a fresh install. Their optional keys only raise the daily allowance.
+The ones that need no key work on a fresh install. Their optional keys only raise the daily allowance.
 
 Each card on the screen says what the service costs and what leaves the house when it is used (the
 words searched for; for a place search, the town or a position rounded to about a kilometre). A service
@@ -76,6 +78,31 @@ Every account has these. A tool whose service is not set up is not offered to th
 | `medicine_info` | openFDA drug labels | what a medicine is for, dose, side effects, warnings, interactions |
 | `paper_search` | OpenAlex, then Crossref | what the research says |
 | `ask_wolfram` | Wolfram\|Alpha | calculation and exact figures |
+| `court_records` | CourtListener (federal dockets, court opinions); the Government Publishing Office without a token | who is in court with whom, and what the courts wrote |
+| `gov_data` | the government's own services, by `source` | Congress, federal rules and executive orders, campaign money, federal spending, crime figures, inflation / prices / jobs / the debt, colleges, national parks, NASA, complaints about a telephone number |
+| `food_facts` | the USDA's FoodData Central | what is in a food, per 100 g and for an amount |
+| `recall_check` | NHTSA, the Consumer Product Safety Commission, the FDA | recalls of vehicles, products, food, medicines and devices |
+
+### Government and court records
+
+One free key from [api.data.gov](https://api.data.gov/signup/) ("US government data" on the Services card) opens
+Congress.gov, Regulations.gov, the election commission, the Government Publishing Office, the FBI's crime
+figures, College Scorecard, the Park Service, NASA and the USDA's food data. Without a key these tools still
+work, on the government's shared test key: about 30 look-ups an hour and 50 a day for everybody behind the same
+network address. The Federal Register, USAspending, the Treasury, the Bureau of Labor Statistics (25 questions a
+day without a key, so a topic is asked in one question and remembered for six hours), the FCC and the recall
+registers of NHTSA and the product safety commission need no key at all.
+
+`gov_data` takes a `source` and a `query`. When the model leaves the source out or names one that does not
+exist, the words of the question decide (`services/lookups/gov/__init__.py`, `pick`). Identical questions are
+answered from memory for a while (`services/lookups/_gov.py`).
+
+`court_records` needs a free CourtListener token ("Court records" on the Services card) for dockets — cases by
+a party's name, including the ones that never came to a written opinion. A free account may ask five questions
+a minute; when CourtListener says to wait a few seconds, that is waited once. Without a token, written opinions
+of the federal courts are searched in the Government Publishing Office's collection instead and the answer says
+that dockets could not be asked. Every answer carries the same caution: a docket is not a verdict, and a shared
+name is not the same person.
 
 `find_places` looks near the person's saved home (theirs, else the household's, set in the admin
 console), or near a town they name. With no home saved and no town given it asks which town.
@@ -112,3 +139,9 @@ search, image generation, network troubleshooting, the browser) cannot be shared
 
 The test suite sets `AEGIS_CONNECTIONS_DISABLED=1`, which hides every key and refuses every request, so
 no test reaches a real service.
+
+## A web search for the other apps in the house
+
+`GET /api/web-search?q=…&count=8` gives a plain list of results (`title`, `url`, `snippet`) from the same providers, in the same order, as a search made in chat, and counts against the same monthly limit. The offline library is left out: the caller has its own way to it.
+
+It is for a signed-in person, or for a program holding an API token with the `web:search` scope and nothing else (Settings → API tokens → profile `web_search`). The Kitchen app uses it to find a recipe its own shelves do not have. A token may ask 40 times an hour, so an app that goes wrong cannot spend the month's searches in an afternoon; the Kitchen also remembers each answer for a month.

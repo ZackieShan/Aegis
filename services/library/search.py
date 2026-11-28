@@ -151,7 +151,7 @@ def _article_hits(query: str, count: int, place: str = "") -> List[dict]:
     to the collections that hold something on that shelf and each hit is
     checked against its own shelf. With none, everything but imaginative
     writing — a how-to question should not be answered out of a novel."""
-    books = kiwix.list_books()
+    books = [book for book in kiwix.list_books() if not shelves.browse_only(book["id"])]
     if place:
         holding = set(catalogue.books_with(place))
         wanted = []

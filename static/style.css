@@ -25875,6 +25875,9 @@ select.sh-input { height: 40px; }
 .sh-preview { display: block; max-width: 100%; max-height: 62vh; border-radius: 10px; align-self: center; cursor: pointer; background: #000; }
 video.sh-preview { cursor: default; width: 100%; }
 .sh-audio { width: 100%; }
+.sh-song { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sh-song-facts { font-size: 0.86rem; font-weight: 600; }
+.sh-song-words { white-space: pre-wrap; font-size: 0.86rem; line-height: 1.5; padding: 10px 12px; border-radius: 8px; background: var(--panel); max-height: 50vh; overflow-y: auto; }
 .sh-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .sh-x { position: absolute; top: 6px; right: 8px; height: auto; padding: 2px 6px; background: none; border: none; color: var(--fg); opacity: 0.5; font-size: 1.1rem; cursor: pointer; }
 /* The app gives every button a panel-coloured hover and every <details> a tinted box. Not these. */

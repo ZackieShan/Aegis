@@ -213,7 +213,8 @@ def setup_tts_routes(tts_service):
                     voice or str(tts_service._load_settings().get("tts_voice") or "")):
                 raise HTTPException(
                     status_code=503,
-                    detail={"message": "TTS service not available"}
+                    detail={"message": "That voice is not installed on this server. Choose one of the recorded voices, "
+                                       "or record a new one in the Studio (More → Music → Voice Lab)."}
                 )
 
             # Making speech can take many seconds on a slow engine: off the event loop, or the

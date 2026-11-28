@@ -18,7 +18,7 @@ const state = {
 
 const TABS = [['people', 'People'], ['household', 'Household'], ['roles', 'Roles'], ['activity', 'Activity'], ['review', 'Review']];
 const MODES = [
-  ['simple', 'Family screen', 'Chat that does things, lists, reminders, trackers and boards, with Kitchen, Reader, Translate and the Almanac a tap away. Plain language, nothing to set up.'],
+  ['simple', 'Family screen', 'Chat that does things, lists, reminders, trackers and boards, with Reader, Translate and the Almanac a tap away. Plain language, nothing to set up.'],
   ['full', 'Full app', 'The larger app, with notes, calendar, Studio and documents. Models, the engine and every connection stay with administrators and are not shown.'],
 ];
 const MODE_LABEL = { simple: 'Family screen', full: 'Full app' };

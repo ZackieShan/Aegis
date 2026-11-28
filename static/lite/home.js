@@ -32,9 +32,9 @@ const TOOL_LABEL = {
   manage_lists: 'Updating your list…', manage_notes: 'Writing that down…', manage_reminders: 'Setting a reminder…',
   manage_trackers: 'Logging that…', manage_boards: 'Pinning…', web_search: 'Looking that up…', web_fetch: 'Reading the page…',
   library_search: 'Checking the library…', library_browse: 'Looking along the shelves…', generate_image: 'Making a picture…',
-  manage_memory: 'Making a note of that…', manage_kitchen: 'Setting the recipe out…', manage_calendar: 'Checking your calendar…',
-  translate: 'Translating…', convert_units: 'Working it out…', map_position: 'Finding it on the map…', sun_moon: 'Checking the sun and moon…',
-  date_math: 'Counting the days…', weather: 'Getting the forecast…', plan_outing: 'Putting the plan together…', plan_dinner: 'Setting it out…', identify_photo: 'Looking at the photo…', trigger_research: 'Starting a full report…',
+  manage_memory: 'Making a note of that…', manage_calendar: 'Checking your calendar…',
+  translate: 'Translating…', convert_units: 'Working it out…', map_position: 'Finding it on the map…', map_lookup: 'Looking at the map…', outdoor_times: 'Weighing tide, moon and weather…', omnidex: 'Asking the OmniDex…', sun_moon: 'Checking the sun and moon…',
+  date_math: 'Counting the days…', weather: 'Getting the forecast…', plan_outing: 'Putting the plan together…', identify_photo: 'Looking at the photo…', trigger_research: 'Starting a full report…',
   manage_research: 'Finding your reports…', search_chats: 'Looking through earlier chats…', ask_user: 'One question…',
   create_document: 'Writing it up…', edit_document: 'Changing it…', update_document: 'Rewriting it…', manage_documents: 'Finding the document…',
   manage_tasks: 'Setting that up to repeat…', manage_skills: 'Checking how I do that…', builtin_browser: 'Opening the page…',
@@ -58,6 +58,7 @@ readAloudLib.reading().then((mine) => { S.reading = mine; }).catch(() => {});
 async function loadStart() {
   const start = await api('/api/home/start');
   S.me = start.me; S.counts = start.counts; S.due = start.due;
+  api('/api/drawer').then((found) => { S.apps = ((found && found.links) || []).filter((link) => link.id !== 'aegis'); }).catch(() => {});      // the house's other apps
   S.house = { ...S.house, ...(start.house || {}) };
   const root = document.documentElement;
   root.setAttribute('data-theme', S.me.theme || 'auto');
@@ -192,10 +193,11 @@ function accountSheet() {
     title: S.me.name || S.me.username,
     body: h('div', { class: 'stack' },
       pushCard(),
-      row('pot', 'Kitchen: recipes to cook from', () => { location.href = '/kitchen'; }),
       row('book', 'Reader: read from the library', () => { location.href = '/read'; }),
       row('globe', 'Translate: talk with someone in another language', () => { location.href = '/translate'; }),
       row('sun', 'Almanac: sun and moon, units, dates', () => { location.href = '/almanac'; }),
+      // The house's other apps. The Kitchen was a page of Aegis's own once and keeps the pot it had in this menu.
+      (S.apps || []).map((link) => row(link.id === 'kitchen' ? 'pot' : 'globe', link.about ? `${link.name}: ${link.about}` : link.name, () => { window.open(link.url, '_blank', 'noopener'); })),
       row('search', 'My reports', () => { s.close(); myReports(); }),
       row('brain', `What ${S.me.assistant} knows about me`, () => { location.href = '/mind'; }),
       thinkingRow(),
@@ -365,8 +367,8 @@ function readingSheet() {
 // ── photos ────────────────────────────────────────────────────────────────
 // One tap: take or choose a photo and it is on its way. What kind of photo it
 // is gets worked out here, not asked: a living thing or a track is identified
-// against the library, print is read (and translated, and offered to the
-// Kitchen when it is a recipe), anything else is described. Words already in
+// against the library, print is read (and translated; a recipe's ingredients
+// can go on the shopping list), anything else is described. Words already in
 // the box go with it as the question. The card that comes back carries the
 // corrections for when the sorting was wrong.
 
@@ -557,7 +559,7 @@ function showThought(message) {
 
 // ── an answer, drawn ──────────────────────────────────────────────────────
 
-const TOOL_NOUN = { convert_units: 'worked', map_position: 'worked', sun_moon: 'worked', date_math: 'worked' };
+const TOOL_NOUN = { convert_units: 'worked', map_position: 'worked', map_lookup: 'looked up', outdoor_times: 'worked', omnidex: 'looked up', sun_moon: 'worked', date_math: 'worked' };
 
 function bubble(message) {
   if (message.role === 'user') {
@@ -683,16 +685,6 @@ function whereFound(card) {
     } }] });
 }
 
-async function startCooking(card, button) {
-  button.disabled = true;
-  try {
-    const made = await api('/api/kitchen/recipes', { method: 'POST', body: { text: card.text } });
-    const recipe = made.recipe || made;
-    if (!recipe || !recipe.id) throw new Error('The Kitchen could not set that out.');
-    location.href = `/kitchen?r=${encodeURIComponent(recipe.id)}`;
-  } catch (error) { button.disabled = false; oops(error); }
-}
-
 function drawCard(card, message) {
   const again = (want) => lookAt({ photo: { id: card.photo_id, url: card.photo_url }, question: card.question || '', want });
   const canLookAgain = !!card.photo_id;
@@ -763,42 +755,22 @@ function drawCard(card, message) {
         correction('Add where I found it', () => whereFound(card)), correction('It is a label: read it', () => again('text')), correction('Just describe it', () => again('describe'))) : null);
   }
   if (card.type === 'reading') {
-    const cook = card.recipe ? h('button', { class: 'chip accent', type: 'button' }, icon('pot', 'sm'), 'Start cooking') : null;
-    if (cook) cook.addEventListener('click', () => startCooking(card, cook));
     return h('div', { class: 'acard' },
       card.summary ? h('div', { class: 'acard-head' }, icon('book', 'lg'), h('b', { class: 'grow' }, card.summary)) : null,
       card.translation ? [h('div', { class: 'part-label' }, `In ${card.translation.to} (it is written in ${card.translation.from})`), h('div', { class: 'read said' }, card.translation.text)] : null,
       h('details', { class: 'more', open: card.translation ? null : '' }, h('summary', {}, card.translation ? 'As written' : 'What it says'), h('div', { class: 'read' }, card.text || 'No words could be read.')),
-      h('div', { class: 'chips' }, cook,
+      h('div', { class: 'chips' },
         (S.me.sections || []).includes('lists') && card.recipe ? h('button', { class: 'chip', type: 'button', onclick: () => say('Add the ingredients from that recipe to my shopping list') }, icon('list', 'sm'), 'Ingredients to my shopping list') : null),
       canLookAgain ? h('div', { class: 'fixes' }, h('span', { class: 'small muted' }, 'Not right?'),
         correction('It is a plant or an animal', () => again('living')), correction('Just describe it', () => again('describe'))) : null);
   }
   if (card.type === 'description') {
-    const cook = card.recipe ? h('button', { class: 'chip accent', type: 'button' }, icon('pot', 'sm'), 'Start cooking') : null;
-    if (cook) cook.addEventListener('click', () => startCooking({ text: card.words }, cook));
     return h('div', { class: 'acard' },
       card.translation ? [h('div', { class: 'part-label' }, `It says, in ${card.translation.to}`), h('div', { class: 'read said' }, card.translation.text)] : null,
       md(card.text || ''),
       card.words ? h('details', { class: 'more' }, h('summary', {}, card.translation ? `As written, in ${card.translation.from}` : 'The words on it'), h('div', { class: 'read' }, card.words)) : null,
-      cook ? h('div', { class: 'chips' }, cook) : null,
       canLookAgain ? h('div', { class: 'fixes' }, h('span', { class: 'small muted' }, 'Not right?'),
         correction('It is a plant or an animal', () => again('living')), correction('It is a label: read it', () => again('text'))) : null);
-  }
-  if (card.type === 'recipe') {
-    // A recipe set out in the Kitchen. When it was found for a request ("what can I make with…") it also
-    // says which book it is from, what it still needs, and when to start.
-    const needs = card.needs || [];
-    return h('div', { class: 'acard' },
-      h('div', { class: 'acard-head' }, icon('pot', 'lg'), h('div', { class: 'grow' }, h('b', {}, card.title),
-        h('div', { class: 'small muted' }, [card.from ? `From ${card.from}` : '', card.serves, card.time].filter(Boolean).join(' · ')))),
-      needs.length ? [h('div', { class: 'part-label' }, 'It also needs'), h('div', {}, needs.join(', '))] : null,
-      card.added ? h('div', { class: 'note' }, icon('list', 'sm'), `On your ${card.added}: ${(card.added_items || []).join(', ')}`) : null,
-      card.start ? h('div', { class: 'note' }, icon('clock', 'sm'), card.start) : null,
-      h('div', { class: 'chips' }, h('a', { class: 'chip accent', href: card.href }, 'Start cooking'),
-        (S.me.sections || []).includes('lists') && !card.added ? h('button', { class: 'chip', type: 'button', onclick: () => say(`Add the ingredients for ${card.title} to my shopping list`) },
-          icon('list', 'sm'), needs.length ? 'Add what is missing to my shopping list' : 'Ingredients to my shopping list') : null,
-        card.source_url ? h('a', { class: 'chip', href: card.source_url }, icon('book', 'sm'), 'The page it is from') : null));
   }
   if (card.type === 'trip') {
     const weather = card.weather;
@@ -857,7 +829,6 @@ function drawChat() {
       has('reminders') ? ['bell', 'Remind me to call Mom tomorrow at 10'] : null,
       S.house.home ? ['sun', 'When does it get dark tonight?'] : ['sun', 'How many days until Christmas?'],
       S.house.home ? ['cloud', 'Will it rain tomorrow?'] : null,
-      ['pot', 'Walk me through a recipe for pancakes'],
       ['globe', 'How do I say “where is the pharmacy” in Spanish?'],
       ['book', 'Find me something to read about gardening'],
     ].filter(Boolean);
@@ -866,7 +837,7 @@ function drawChat() {
       S.due.length ? h('div', {}, h('div', { class: 'section-title' }, h('h2', {}, 'Coming up')), h('div', { class: 'card flush' }, S.due.map(dueRow))) : null,
       h('div', {}, h('div', { class: 'section-title' }, h('h2', {}, 'Just ask'))),
       h('div', { class: 'suggest' },
-        h('button', { type: 'button', onclick: () => photoButton.click() }, icon('camera'), 'Show me a photo: a plant, a bug, a label, a recipe'),
+        h('button', { type: 'button', onclick: () => photoButton.click() }, icon('camera'), 'Show me a photo: a plant, a bug, a label, a sign'),
         ideas.map(([name, text]) => h('button', { type: 'button', onclick: () => say(text.replace(/[“”]/g, '"')) }, icon(name), text)))));
     return;
   }
@@ -1022,14 +993,14 @@ async function send(text) {
         reply.reading = null;
         reply.status = TOOL_LABEL[event.tool] || 'Working on it…';
         reply.used.add(event.tool);
-        if (/^manage_(lists|notes|reminders|trackers|boards|kitchen)$/.test(event.tool || '')) usedHome = true;
+        if (/^manage_(lists|notes|reminders|trackers|boards)$/.test(event.tool || '')) usedHome = true;
       } else if (event.type === 'tool_output') {
         reply.status = clean(reply.text) ? null : 'Thinking…';
         if (event.card && event.card.type) {
           if (event.card.type === 'notice') { if (!reply.notes.includes(event.card.text)) reply.notes.push(event.card.text); } else reply.cards.push(event.card);
         }
         if (event.image_url) { reply.pictures = reply.pictures || []; reply.pictures.push({ url: event.image_url, prompt: event.image_prompt || '' }); }
-        const found = String(event.output || '').matchAll(/\[([^\]]+)\]\((\/home#[a-z]+(?:\/[\w-]+)?|\/kitchen(?:\?r=[\w-]+)?)\)/g);
+        const found = String(event.output || '').matchAll(/\[([^\]]+)\]\((\/home#[a-z]+(?:\/[\w-]+)?|\/kitchen)\)/g);
         for (const [, label, href] of found) {
           reply.links = reply.links || [];
           if (!reply.links.some((l) => l.href === href)) reply.links.push({ label, href });

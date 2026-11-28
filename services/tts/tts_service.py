@@ -298,6 +298,11 @@ class TTSService:
         """Voice catalog for a provider (default: the active one)."""
         provider = provider or self._load_settings()["tts_provider"]
         if provider == "local":
+            # The built-in (Kokoro) voices need the optional kokoro package. Without it, offering them promises
+            # voices that answer "TTS unavailable" — list only the recorded voices, which speak through Chatterbox.
+            kokoro = self._get_kokoro()
+            if kokoro is None or not kokoro.available:
+                return cloned_voice_catalog() if self._find_chatterbox_endpoint()[0] else []
             return self._with_cloned(KOKORO_VOICES)
         if provider.startswith("endpoint:"):
             # A Chatterbox-serving endpoint speaks in the user's own cloned

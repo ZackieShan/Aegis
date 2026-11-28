@@ -17,8 +17,9 @@ required. Nothing here needs the internet.
 
 Nobody has to say what kind of photo it is. The pipeline sorts it: a living
 thing or an animal's sign is identified against the library; print is read
-(and put into the household's language when it is in another, and offered to
-the Kitchen when it is a recipe); anything else is described. ``want`` is the
+(and put into the household's language when it is in another, and marked when
+it is a recipe, so its ingredients can go on a shopping list); anything else
+is described. ``want`` is the
 correction for when the sorting was wrong: ``"text"`` (it is a label — read
 it), ``"describe"`` (just describe it), ``"living"`` (identify it anyway).
 

@@ -57,18 +57,21 @@ Five things set it apart:
 | **Models** | llama.cpp + llama-swap serving any GGUF through one endpoint with native tool calls, a hardware-aware context tuner, per-model thinking / temperature settings, optional cloud endpoints | [Windows](docs/engine-setup.md) · [Linux](docs/engine-setup-linux.md) |
 | **Memory** | Facts with evidence, topic dossiers, conversation digests and a profile, kept current in the background; a page to inspect, trace, correct and delete all of it; Nobody mode | [Guide](docs/memory-and-users.md) |
 | **People & access** | Separate accounts, roles, per-person app and assistant manner, PINs, an administrator's console with an activity log | [Guide](docs/memory-and-users.md#people-roles-and-each-persons-app) |
-| **Home screen** | A simple phone screen for non-technical people: chat by typing, voice or photo; answers as cards; outings and dinners planned as one job; lists, reminders (with phone notifications), trackers, boards | [Guide](docs/home.md) |
+| **Home screen** | A simple phone screen for non-technical people: chat by typing, voice or photo; answers as cards; an outing planned as one job; lists, reminders (with phone notifications), trackers, boards | [Guide](docs/home.md) |
 | **Offline library** | Kiwix collections (Wikipedia, medicine, how-to, Stack Exchange) plus a page-level index of PDF manuals; used automatically when the internet is down | [Guide](docs/offline-library.md) |
 | **Shelves and your own files** | Everything filed as category › shelf (cookbooks by style, history and literature by era, manuals by skill); PDFs and e-books copied into the library folder are read in, filed and searchable; a search can be kept to one shelf, and novels stay out of factual lookups | [Guide](docs/library-shelves.md) |
 | **Translate** | `/translate`: type, speak or photograph something and read or hear it in another language — 160 languages, on your own machine, with a dedicated translation model beside the chat model | [Guide](docs/translate.md) |
 | **Almanac** | `/almanac`: exact answers worked out on the machine instead of recalled by the model — unit conversion (250 units), map positions (lat/long, UTM, MGRS, distance and bearing), sunrise, sunset, twilight and moon for any place and day, calendar arithmetic. Four tools the assistant calls by itself | [Guide](docs/almanac.md) |
+| **Look-ups** | Answers taken from the source instead of the model's memory, each with where it came from: news with dates, places nearby, a medicine's official label, published studies, exact maths, US court cases and opinions, the government's own records (Congress, rules and executive orders, campaign money, spending, crime, prices and jobs, colleges, parks, NASA), what is in a food, recalls. Keys are kept once for the whole house, encrypted, never in git | [Guide](docs/integrations.md) |
+| **Map data and the outdoors** | Place names, boundaries, heights, line of sight and the compass read from files on the machine, with no model and no network; and when to fish or hunt, worked out half hour by half hour from tide, moon, light, pressure and wind | [Map data](docs/geo.md) · [Outdoors](docs/outdoors.md) |
 | **Photo identification** | `/identify`: species classifier + local vision model + the library's own notes on lookalikes | [Guide](docs/offline-library.md#photo-identification) |
 | **Workbench** | Projects in git, apps kept running as services with an address, commands on other machines over SSH, hand-offs to other coding agents | [Guide](docs/workbench.md) |
-| **Agents** | Tool-using agent mode, toolboxes, Deep Research, browser automation, skills, MCP servers | |
+| **Agents** | Tool-using agent mode, toolboxes, Deep Research, browser automation, skills, MCP servers | [OSINT tools](docs/osint-local-tools.md) |
 | **Automations** | One-click workflows you can schedule or build by describing them | [Guide](docs/automations.md) |
 | **Studio** | Local image, video and music generation, an editor, a movie maker, voice cloning | [Guide](docs/studio.md) |
 | **Everyday** | Documents, email triage, notes, tasks, calendar, web search | |
-| **Operations** | Control Center, Doctor self-check, local traces, backup and restore | [Backup](docs/backup-restore.md) |
+| **Operations** | Control Center, Doctor self-check, local traces, backup and restore, a nightly review of how the assistant did | [Backup](docs/backup-restore.md) · [Daily review](docs/daily-review.md) |
+| **Other apps and add-ons** | One drawer of links between Aegis and the household's other apps, so a new app stays its own thing; optional parts live in folders of their own that Aegis loads when present | [Drawer](docs/drawer.md) · [Add-ons](addons/README.md) |
 
 ## It knows who it is talking to
 
@@ -136,9 +139,8 @@ Answers come in the shape of the thing asked. *Will it rain tomorrow?* is a fore
 in under a second, with no model round. A photo is sorted for the person — a plant or a
 bug is identified against the offline library, a label is read, anything else described.
 *Plan a day hike for Saturday* comes back with when to turn back, the forecast, what to
-watch for with the manual page beside each warning, a saved packing list and a reminder;
-*what can I make with chicken and rice?* with a recipe from the cookbooks, set out to cook
-a step at a time. It can be spoken to, and it says plainly when it is waking a model,
+watch for with the manual page beside each warning, a saved packing list and a reminder.
+It can be spoken to, and it says plainly when it is waking a model,
 where an answer came from, and what to do when something fails.
 
 **Roles and each person's app.** `/admin` is the administrator's console: add people,
@@ -186,19 +188,10 @@ Select a passage to highlight it, write a note beside it, or press **Remember** 
 a note in Aegis's memory of that topic, with a link back to the page, and can come up in
 later conversations.
 
-**Cook from it.** The **Kitchen** (`/kitchen`) sets a recipe out for cooking: the original
-wording, the measures worked out for today, and the method one step at a time with timers.
-Hand it a recipe from 1879 and *"3 teacups sugar … bake in a quick oven"* comes back as
-≈ 1 ½ cups (300 g) and 400–450 °F — marked as the estimates they are, with the old wording
-beside them.
-
-> *Here's a recipe for jumbles from an 1879 cookbook. Help me follow along.*
-
 <p align="center">
   <img src="docs/media/reader-shelf.png" alt="The reader's shelf: keep reading, kept, highlights" width="200">
   <img src="docs/media/reader-article.png" alt="An article with a highlight and the bar that appears over a selection" width="200">
   <img src="docs/media/reader-document.png" alt="A document: the printed page above its text" width="200">
-  <img src="docs/media/kitchen-recipe.png" alt="A recipe from 1879 set out in modern measures" width="200">
 </p>
 
 **Identify from a photo.** The camera button on the message box (or `/identify`) takes a picture of a
@@ -207,7 +200,7 @@ vision model name the likely match; the answer lists what to check in hand, the 
 lookalikes, and what the library says. It also reads labels and pages. Identification from
 a photo is a lead, not a verdict — the answer says so where it matters.
 
-→ [Offline library and photo identification](docs/offline-library.md) · [Shelves and your own files](docs/library-shelves.md) · [Reader and Kitchen](docs/reader.md) · [Translate](docs/translate.md) · [Almanac](docs/almanac.md)
+→ [Offline library and photo identification](docs/offline-library.md) · [Shelves and your own files](docs/library-shelves.md) · [Reader](docs/reader.md) · [Translate](docs/translate.md) · [Almanac](docs/almanac.md)
 
 ## It builds, hosts and operates
 
@@ -461,7 +454,7 @@ model drafts the node graph; **Explain** summarizes any workflow in plain Englis
 
 > Full walkthrough: the **[Automations guide](docs/automations.md)**. (Automations used to be
 > called *Recipes*, and the Model Shopper *Cookbook* — both were renamed so that those words
-> only mean cooking, in the [Kitchen](docs/reader.md).)
+> only mean cooking. Cooking itself is the Kitchen's, an app of its own that Aegis links to.)
 
 ### Studio
 

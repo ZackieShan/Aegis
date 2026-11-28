@@ -34,6 +34,10 @@ _REQUIRED_NATIVE_TOOL_ARGS = {
     "medicine_info": ("name", "medicine", "drug"),
     "paper_search": ("query", "about", "topic"),
     "ask_wolfram": ("question", "query", "input"),
+    "court_records": ("query", "name", "case"),
+    "gov_data": ("query", "source", "question"),
+    "food_facts": ("food", "query", "name"),
+    "recall_check": ("what", "query", "product"),
 }
 
 # ---------------------------------------------------------------------------
@@ -174,9 +178,79 @@ FUNCTION_TOOL_SCHEMAS = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "question": {"type": "string", "description": "The question or expression: 'integrate x^2 sin(x) dx', 'monthly payment on $320,000 at 6.5% for 30 years', 'calories in 6 oz cooked salmon'"}
+                    "question": {"type": "string", "description": "The question or expression: 'integrate x^2 sin(x) dx', 'monthly payment on $320,000 at 6.5% for 30 years', 'half-life of carbon-14'"}
                 },
                 "required": ["question"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "court_records",
+            "description": "Look in the public court record: federal court cases (dockets) by a person's or a company's name, a case's name or a docket number — lawsuits, criminal cases and bankruptcies, each with its court, when it was filed and ended, what it was about and who the parties are — and the written opinions of federal and state courts, searched by their words. Use it for 'has X been sued', 'lawsuits against X', 'did X file for bankruptcy', 'court cases involving X', 'what did the court decide in X v. Y'. Never say from memory that somebody was sued, charged or convicted. A docket is not a verdict, and a shared name is not the same person.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "ONLY the name: a person's or a company's ('Acme Tool Company', 'Jane Q. Roe'), a case's ('Roe v. Doe'), or a docket number. No town and no words such as 'lawsuit' or 'bankruptcy' — the state goes in `court`. For opinions it may be words to find."},
+                    "kind": {"type": "string", "description": "'cases' (dockets: who is in court with whom — the default) or 'opinions' (written decisions, searched by their words)"},
+                    "court": {"type": "string", "description": "A state ('Connecticut') for its federal courts, or 'supreme court', 'second circuit' … Leave out for every court."},
+                    "since": {"type": "string", "description": "Only when the person asks for cases after a certain year: that year. Otherwise leave it out."},
+                    "sort": {"type": "string", "description": "'newest' ONLY when the person asks for the latest cases. Leave it out otherwise: the best matches come first."},
+                    "count": {"type": "integer", "description": "How many (default 8, max 15)"}
+                },
+                "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "gov_data",
+            "description": "Ask the US government's own records, which are current and official. Give `source` and `query`. Sources: 'congress' (a bill by its number such as 'HR 2670' or by subject, new laws, who represents a state, what a member put forward); 'rules' (federal rules proposed or final, executive orders, what is open for public comment); 'campaign_money' (what a candidate for federal office raised and spent and from whom, or what one person gave: 'donations by Jane Roe'); 'spending' (federal contracts and grants to a company, a university or a town); 'crime' (offences a police department reported to the FBI, beside its state and the country: 'Bridgeport, CT'); 'economy' (inflation, the price of gas, eggs or milk, unemployment, wages, the national debt); 'colleges' (what a college costs, its admission and graduation rates, what its students earn and owe); 'parks' (a national park: fees, hours, closures and alerts in effect, campgrounds); 'space' (NASA: the astronomy picture of the day, asteroids passing the Earth, storms from the Sun); 'phone' (complaints made to the FCC about calls from a telephone number). Use it for these instead of memory or a general web search.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "source": {"type": "string", "description": "One of: congress, rules, campaign_money, spending, crime, economy, colleges, parks, space, phone"},
+                    "query": {"type": "string", "description": "What to look for there, in few words: 'S 1234', 'who represents Ohio', 'new laws', 'executive orders', 'how much has Jane Roe raised', 'donations by Jane Roe', 'Acme Shipyards', 'Springfield, IL', 'inflation', 'price of milk', 'Ohio State University', 'Yellowstone', 'asteroids', or the telephone number exactly as the person gave it, digit for digit"},
+                    "where": {"type": "string", "description": "A town and state, or a state, when the question is about a place and the query does not name it"},
+                    "congress": {"type": "integer", "description": "Only when the person names a Congress by its number: 118 for 'the 118th Congress'. Leave out for the current one."},
+                    "since": {"type": "string", "description": "A year, where only what is newer is wanted"},
+                    "count": {"type": "integer", "description": "How many results (default 6)"}
+                },
+                "required": ["source", "query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "food_facts",
+            "description": "What is in a food, from the US Department of Agriculture's food tables: calories, protein, fat, carbohydrate, fibre, sugar, sodium and the main vitamins and minerals, per 100 g and for the amount asked — the tool does the arithmetic. Works for plain foods ('chicken breast, cooked', 'avocado', 'brown rice, cooked', 'whole milk') and for packaged products by brand ('Cheerios'). Use it for any question about the calories, protein, macros or nutrition of a food. Never give nutrition figures from memory.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "food": {"type": "string", "description": "The food, as plainly as it can be said, with how it is prepared: 'salmon, cooked', 'egg, whole, raw', 'white rice, cooked', 'Cheerios'"},
+                    "amount": {"type": "string", "description": "How much, when an amount is asked about: '6 oz', '150 g', '1 cup', '2 large', '1 slice'. Leave out for 100 g and the usual serving."},
+                    "kind": {"type": "string", "description": "'branded' for a packaged product looked up by its label. Leave out for a plain food."},
+                    "brand": {"type": "string", "description": "The maker or brand of a packaged product, when known"}
+                },
+                "required": ["food"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "recall_check",
+            "description": "Check the official registers for a recall: a vehicle by its year, make and model (the highway safety agency NHTSA), a household product, toy, appliance or children's item (the Consumer Product Safety Commission), a food, a medicine or a medical device (the FDA). Returns each recall's date, what the danger is and what to do. Use it for 'is there a recall on …', 'has … been recalled', 'is my stroller / car seat / car / peanut butter under recall'. Never answer a question about a recall from memory.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "what": {"type": "string", "description": "The thing: '2019 Honda Civic', 'Graco stroller', 'romaine lettuce', 'metformin', 'CPAP machine'. For a vehicle give year, make and model."},
+                    "kind": {"type": "string", "description": "'vehicle', 'product', 'food', 'drug' or 'device', when it is clear which. Leave out to check the ones that fit."}
+                },
+                "required": ["what"]
             }
         }
     },
@@ -224,6 +298,64 @@ FUNCTION_TOOL_SCHEMAS = [
                     "to": {"type": "string", "description": "Destination place"},
                     "bearing": {"type": "string", "description": "With 'from' and 'distance': the true bearing to travel, in degrees (or e.g. '800 mils')"},
                     "distance": {"type": "string", "description": "With 'from' and 'bearing': how far, with its unit, e.g. '5 km', '2 mi'"}
+                }
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "omnidex",
+            "description": "Ask the household's OmniDex kiosk — the family's own aircraft, ship, train and satellite tracker — what it is receiving right now, read-only. Use for 'what plane is that over the house', 'what ship is that', 'what did we catch today', 'when does the space station pass over'. Never guess what is overhead; ask it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "what": {"type": "string", "enum": ["sky", "sea", "today", "records", "weather", "passes", "trains", "status"],
+                             "description": "sky = aircraft overhead now; sea = vessels now; today = today's catches; records; weather = its weather station and tide; passes = space-station passes; trains; status"}
+                },
+                "required": ["what"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "outdoor_times",
+            "description": "The best times to fish or hunt, rated hour by hour on this server from the tide (salt water), the moon's phase and its daily periods, dawn and dusk, and the forecast's barometric pressure trend, wind, cloud and temperature change. One call gives each day's rating, its best stretches with reasons, tide times, sun and moon times and the weather. Use it for any 'when should I fish / hunt', bite-time, solunar or fishing/hunting-forecast question instead of combining other tools.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "activity": {"type": "string", "enum": ["saltwater", "freshwater", "hunting"], "description": "saltwater = inshore salt water (tide-driven); freshwater = lakes, ponds, rivers; hunting"},
+                    "place": {"type": "string", "description": "A town or coordinates; leave out for the user's home"},
+                    "date": {"type": "string", "description": "The first day: a date, 'today', 'tomorrow', 'Saturday' (default today)"},
+                    "days": {"type": "integer", "description": "How many days, 1-7 (default 1)"}
+                },
+                "required": ["activity"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "map_lookup",
+            "description": "What the maps installed on this server say, offline: (1) for a place — its county and state, the height of the ground, the magnetic declination and the nearest towns, peaks, water and hospitals; (2) where a named feature is (a mountain, lake, creek, spring, pass, trail, mine, airport…); (3) what of a kind is near a place; (4) the ground between two places — total climb and drop, highest and lowest ground, steepest grade — and whether there is line of sight or radio line of sight; (5) the town for a postal code; (6) the magnetic declination; (7) tide times and heights for the US Northeast coast, computed offline. Use it instead of recalling a height, a county, a declination or 'the nearest…'.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "place": {"type": "string", "description": "A town, named feature, coordinates in any notation, or 'home': describe what is there and around it"},
+                    "find": {"type": "string", "description": "The name of a feature to find, e.g. 'Mount Elbert', 'Twin Lakes, CO'"},
+                    "kind": {"type": "string", "description": "Narrow to a kind: town, peak, pass, lake, stream, spring, water, waterfall, valley, cave, trail, camp, park, forest, hospital, airport, mine, dam, bridge, church, school, cemetery, tower, farm"},
+                    "near": {"type": "string", "description": "A place to search around (with 'kind'), or to rank 'find' results by distance from"},
+                    "within": {"type": "string", "description": "How far to look, with its unit, e.g. '30 km', '10 mi' (default 25 km)"},
+                    "from": {"type": "string", "description": "Start of a line to profile the ground along"},
+                    "to": {"type": "string", "description": "End of that line"},
+                    "eye": {"type": "string", "description": "Height above ground at the start for line of sight, e.g. '10 m' (default 1.7 m)"},
+                    "target": {"type": "string", "description": "Height above ground at the end for line of sight (default 1.7 m)"},
+                    "radio": {"type": "boolean", "description": "Line of sight for VHF/UHF radio rather than the eye"},
+                    "postcode": {"type": "string", "description": "A ZIP or postal code to look up"},
+                    "declination": {"type": "string", "description": "A place to give the magnetic declination for"},
+                    "tides": {"type": "string", "description": "A place or NOAA station name: the tide now and the coming high and low waters (US Northeast)"},
+                    "days": {"type": "number", "description": "With 'tides': how many days of highs and lows (default 2, up to 14)"}
                 }
             }
         }
@@ -1486,24 +1618,6 @@ FUNCTION_TOOL_SCHEMAS = [
                     "items": {"type": "array", "items": {"type": "string"}, "description": "One entry per item, e.g. ['milk', 'eggs']"},
                     "kind": {"type": "string", "enum": ["list", "plan"], "description": "add: 'plan' for a step-by-step plan toward something"},
                     "new_name": {"type": "string", "description": "rename: the new name"}
-                },
-                "required": ["action"]
-            }
-        }
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "manage_kitchen",
-            "description": "The user's kitchen cookbook: food recipes to cook from. save sets a recipe out for cooking: kept as written, measures worked out for today (old measures and oven words translated and marked as estimates; cups also in grams, Fahrenheit also in Celsius), the method broken into steps to follow one at a time; returns the ingredients, the steps and a link to the follow-along view. show reads a saved recipe back, list names them, delete removes one.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "action": {"type": "string", "enum": ["save", "show", "list", "delete"]},
-                    "text": {"type": "string", "description": "save: the recipe exactly as written, unchanged"},
-                    "url": {"type": "string", "description": "save: a link to the recipe instead of its text (a web page, or a library link)"},
-                    "title": {"type": "string", "description": "save: what to call it, if the recipe has no name of its own"},
-                    "recipe": {"type": "string", "description": "show / delete: the recipe's name"}
                 },
                 "required": ["action"]
             }

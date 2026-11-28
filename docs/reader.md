@@ -1,24 +1,24 @@
-# Reader and Kitchen
+# Reader
 
-Two pages built on the [offline library](offline-library.md):
+A page built on the [offline library](offline-library.md): **Reader** (`/read`)
+opens anything in the library — an encyclopedia article, a field manual, a
+book, a document you added — on Aegis's own page, in one quiet column. You can
+highlight, write notes, keep your place, and hand what matters to Aegis's
+memory so it is there in later conversations.
 
-- **Reader** (`/read`) opens anything in the library — an encyclopedia
-  article, a field manual, a book, a document you added — on Aegis's own page,
-  in one quiet column. You can highlight, write notes, keep your place, and
-  hand what matters to Aegis's memory so it is there in later conversations.
-- **Kitchen** (`/kitchen`) takes a recipe — pasted, picked out of a library
-  page, or from a web page — and sets it out for cooking: the original
-  wording, the measures worked out for today, and the method one step at a
-  time. Old recipes are the point: "butter the size of an egg" and "a quick
-  oven" are translated, and marked as the estimates they are.
-
-Both work on a phone first, need nothing from the internet, and keep
+It works on a phone first, needs nothing from the internet, and keeps
 everything per account.
 
-| | |
-|---|---|
-| ![The shelf: keep reading, kept, highlights, collections](media/reader-shelf.png) | ![An article with a highlight and the selection bar](media/reader-article.png) |
-| ![A document page shown as printed above its text](media/reader-document.png) | ![A recipe from 1879 set out for today](media/kitchen-recipe.png) |
+| | | |
+|---|---|---|
+| ![The shelf: keep reading, kept, highlights, collections](media/reader-shelf.png) | ![An article with a highlight and the selection bar](media/reader-article.png) | ![A document page shown as printed above its text](media/reader-document.png) |
+
+> **The Kitchen moved out.** Aegis used to have a kitchen of its own beside the
+> Reader (`/kitchen`, the `manage_kitchen` tool, a "what can I make with…" job,
+> *Cook from this* here). It was taken out when the household's cooking moved
+> to the **Kitchen app** — a separate program with an index of the household's
+> own cookbooks, a house cookbook, recipe cards read from photographs and a
+> cook-along view. See [where the Kitchen went](#where-the-kitchen-went).
 
 ## Reader
 
@@ -65,7 +65,7 @@ fixed page size, so a place in it can be kept and linked.
 ### Highlights and notes
 
 Select text and a bar appears: four colours, **Note**, **Remember**, and ⋯
-(*Cook from this*, *Copy*). Tap a highlight to change its colour, add or edit
+(*Copy*). Tap a highlight to change its colour, add or edit
 the note, give it to memory, or delete it. The highlighter button in the top
 bar lists the highlights in what you are reading; *Highlights* on the shelf
 lists all of them, and *Save as a file* exports them as Markdown.
@@ -87,71 +87,34 @@ marked *Highlighted while reading*, with a link straight back to the passage,
 and can be edited or deleted there. Nothing is given to memory unless you
 press Remember.
 
-## Kitchen
+## Where the Kitchen went
 
-### Adding a recipe
+Aegis keeps no recipes and has no tool that looks into the Kitchen app or
+saves to it; the assistant is told so, and answers a cooking question from
+what it knows while pointing at the app for anything to keep or cook from.
+What is left in Aegis is a way there:
 
-- **Paste it**, or give a **link** (a web page when the server is online, or a
-  library link): *Kitchen → Add a recipe*.
-- **From the reader**: select the recipe in a cookbook and choose ⋯ → *Cook
-  from this*; or *More → Cook from this page*.
-- **Ask**: "Here's a recipe for jumbles from 1879, help me follow along" —
-  the assistant saves it with the `manage_kitchen` tool and replies with the
-  link.
+- the Kitchen is one of the apps in the [app drawer](drawer.md) (*Other apps*
+  in the full app, a row of the menu on the family screen);
+- `/kitchen` is a forwarding address to the drawer's app named *Kitchen* —
+  `/kitchen?q=pound cake` arrives on that search — so old bookmarks, the
+  `/kitchen [dish]` command and "open the kitchen" said in a chat still land
+  there. A server that hosts no such app answers 404.
 
-A recipe page on the web usually carries the recipe as data (schema.org);
-when it does, that is what is read, not the story around it.
-
-### What you get
-
-- **For today**: each ingredient as an amount in cups and spoons and in grams
-  or millilitres, with ½× / 1× / 2× / 3× scaling and a units switch. An
-  amount that was a judgement in the original carries **≈** and the original
-  wording under it. The method is numbered, with the minutes and the oven
-  temperature (°F and °C) where the recipe gives or implies one. *Good to
-  know* holds what a modern cook needs that the recipe leaves out.
-- **As written**: the original text, untouched, with its source.
-- **Start cooking**: one step at a time in large type — the ingredients that
-  step uses, a timer for its minutes (several can run at once; a chime and a
-  vibration when one ends), the oven setting, the original wording of that
-  step. Swipe or tap to move, the screen stays awake, and the speaker button
-  reads each step aloud. Leave and it carries on where you were.
-
-![Cooking from it: one step at a time in large type](media/kitchen-cook.png)
-
-### Where the numbers come from
-
-A model reads the recipe and separates it into ingredients and steps. The
-numbers are then worked out by code, the same way every time
-(`services/reader/kitchen.py`):
-
-- units are converted exactly (1 cup = 236.6 ml, 1 oz = 28.35 g, °C from °F
-  to the nearest 5);
-- grams for an amount given by volume come from the usual weight of a cup of
-  that ingredient (flour 120 g, sugar 200 g, butter 227 g, …) and are shown
-  as *about*; an ingredient not in the table gets millilitres only;
-- old measures use one table — a teacup ½ cup (some books mean ¾), a gill ½
-  cup, a wineglass ¼ cup, a dessertspoon 2 teaspoons, butter the size of an
-  egg ¼ cup, a slow / moderate / quick oven 300–325 / 350–375 / 400–450 °F —
-  which is also given to the model, so the two agree. The same table writes
-  the explanations under *Good to know*.
-
-Treat estimates as estimates: a teacup was not a standard, and flour is not
-packed the same way twice. The original is always one tap away.
-
-With no model available the recipe is still kept: as written, a line per
-step, with the old words explained, and a note saying that is all it is.
-*More → Set it out again* redoes it later.
+A photographed recipe is still *read* on the family screen (and its
+ingredients can go on the shopping list); to keep it, photograph it in the
+Kitchen app, which stores the picture beside the recipe.
 
 ## For administrators
 
-- Everyone signed in may use both pages; the library has to be switched on
+- Everyone signed in may use the page; the library has to be switched on
   for the reader to open anything.
-- `manage_kitchen` belongs to the *home* tool group, with lists, reminders,
-  trackers and boards: a role that has the group has the tool.
-- Shelves, highlights and recipes are rows owned by an account
-  (`reader_items`, `reader_marks`, `kitchen_recipes`); deleting an account
-  with its data removes them.
+- Shelves and highlights are rows owned by an account (`reader_items`,
+  `reader_marks`); deleting an account with its data removes them.
+- A database from before the Kitchen moved out still has a `kitchen_recipes`
+  table. Nothing reads or writes it any more — deleting an account does not
+  clear it either, so drop it if it ever held anything
+  (`DROP TABLE kitchen_recipes`).
 - Page pictures of documents that live inside a collection need the PDF as a
   file; it is copied to `data/reader_cache/` the first time and dropped again
   when the folder passes 1.5 GB.
@@ -171,9 +134,7 @@ so:
   `default-src 'none'; sandbox`, set by the route and again by the middleware;
 - a link only ever supplies a collection and a path inside it. The page is
   always fetched from the configured library server, whatever host the link
-  names, and a path cannot climb out of its collection;
-- a recipe link to the web goes through the same guarded download as library
-  additions: public addresses only, checked again on every redirect.
+  names, and a path cannot climb out of its collection.
 
 ## API
 
@@ -196,14 +157,6 @@ GET    /api/reader/collections/{id}/documents?q=&offset=
 GET    /api/reader/shelves                     the tree: categories, shelves, how much is on each
 GET    /api/reader/shelves/contents?shelf=&q=&offset=   what is on one shelf
 GET    /api/reader/find?q=                     books and documents by title or author
-
-GET    /api/kitchen/recipes
-POST   /api/kitchen/recipes                    {"text"} or {"url"}; optional "title"
-GET    /api/kitchen/recipes/{id}
-GET    /api/kitchen/recipes/{id}/text          as Markdown
-PATCH  /api/kitchen/recipes/{id}               {"title","favourite","year"}
-POST   /api/kitchen/recipes/{id}/redo          set it out again from the original
-DELETE /api/kitchen/recipes/{id}
 ```
 
 ## Code
@@ -212,10 +165,9 @@ DELETE /api/kitchen/recipes/{id}
 |---|---|
 | `services/reader/content.py` | library page → safe HTML; document pages → paragraphs; page pictures |
 | `services/reader/shelf.py` | shelf, place, highlights, export, handing a highlight to memory |
-| `services/reader/kitchen.py` | setting a recipe out; units, weights, ovens, times; the cookbook |
-| `services/reader/models.py` | the three tables |
+| `services/reader/models.py` | the two tables |
 | `routes/reader_routes.py` | the API |
-| `src/agent_tools/reader_tools.py` | `manage_kitchen` |
-| `static/lite/read.{js,css}`, `static/lite/kitchen.{js,css}` | the pages |
+| `static/lite/read.{js,css}` | the page |
 | `static/js/readerLinks.js` | library links in a chat open in the reader |
-| `tests/test_reader.py`, `tests/test_kitchen.py` | |
+| `routes/drawer_routes.py` (`/kitchen`), `services/drawer.py` (`address_of`) | the forwarding address to the Kitchen app |
+| `tests/test_reader.py`, `tests/test_kitchen_moved_out.py` | |

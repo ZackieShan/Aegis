@@ -1,10 +1,9 @@
 """A card's content as plain markdown, for a screen that does not draw cards.
 
 The family screen draws an answer's card (static/lite/home.js). The full app does not: there a job that
-answers with a short line and a card — an outing's plan, a recipe found for dinner — would show the line
-alone. ``as_markdown`` writes what the card holds under that line instead, so nothing the job found is
-missing on either screen. Cards whose answer already says everything in words (a forecast, a
-conversion, a list) return "".
+answers with a short line and a card — an outing's plan — would show the line alone. ``as_markdown``
+writes what the card holds under that line instead, so nothing the job found is missing on either
+screen. Cards whose answer already says everything in words (a forecast, a conversion, a list) return "".
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ def _link(label: str, url: str) -> str:
 
 
 def as_markdown(card: Dict[str, Any]) -> str:
-    """What a trip card or a recipe card holds, as markdown; "" for every other card."""
+    """What a trip card holds, as markdown; "" for every other card."""
     if not isinstance(card, dict):
         return ""
     lines: List[str] = []
@@ -55,15 +54,4 @@ def as_markdown(card: Dict[str, Any]) -> str:
                          + _link("Open the packing list", packed.get("href", "")))
         if card.get("reminder"):
             lines.append(f"Reminder set for {card['reminder']}.")
-    elif card.get("type") == "recipe" and (card.get("from") or card.get("needs") or card.get("start")):
-        about = " · ".join(str(part) for part in (card.get("serves"), card.get("time")) if part)
-        lines.append(f"**{card.get('title', 'The recipe')}**" + (f" · {about}" if about else ""))
-        if card.get("needs"):
-            lines.append("It also needs: " + ", ".join(str(item) for item in card["needs"]) + ".")
-        if card.get("added"):
-            lines.append(f"On your {card['added']}: " + ", ".join(str(item) for item in card.get("added_items") or []) + ".")
-        doors = [_link("Start cooking", card.get("href", ""))]
-        if card.get("source_url"):
-            doors.append(_link("The page it is from", card["source_url"]))
-        lines.append(" · ".join(doors))
     return "\n\n".join(line for line in lines if line).replace("\n\n\n", "\n\n")

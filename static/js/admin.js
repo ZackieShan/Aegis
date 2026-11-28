@@ -1842,6 +1842,10 @@ const TOOL_META = {
   medicine_info:     { name: 'Medicine Labels',  desc: 'A medicine\'s official US label',      cat: 'Search', ctx: '~300' },
   paper_search:      { name: 'Studies',          desc: 'Published papers on a question',       cat: 'Search', ctx: '~250' },
   ask_wolfram:       { name: 'Wolfram|Alpha',    desc: 'Exact maths and curated facts',        cat: 'Search', ctx: '~200' },
+  court_records:     { name: 'Court Records',    desc: 'Federal court cases and court opinions', cat: 'Search', ctx: '~300' },
+  gov_data:          { name: 'US Government Data', desc: 'Congress, rules, money, crime, prices, parks', cat: 'Search', ctx: '~400' },
+  food_facts:        { name: 'Food Facts',       desc: 'What is in a food, from the USDA',     cat: 'Search', ctx: '~250' },
+  recall_check:      { name: 'Recalls',          desc: 'Cars, products, food and medicines',   cat: 'Search', ctx: '~250' },
   manage_projects:   { name: 'Projects',         desc: 'Create, clone and open code projects', cat: 'Code',     ctx: '~250' },
   manage_apps:       { name: 'Hosted Apps',      desc: 'Deploy apps as services with a URL',   cat: 'Code',     ctx: '~300' },
   manage_hosts:      { name: 'Remote Hosts',     desc: 'Run commands on other machines (SSH)', cat: 'Code',     ctx: '~350' },
@@ -2452,6 +2456,8 @@ function initRag() {
 // Catalog mirrors the one in settings.js integration form. Keep keys in
 // sync with the backend scope allowlist.
 const _TOKEN_SCOPES = [
+  { key: 'web:search',        label: 'Web search read',   detail: 'Search the web for another app in the house (the Kitchen). Counts against the search limit' },
+  { key: 'reference:read',    label: 'Look-ups read',     detail: 'Tides, places, fishing and hunting times for another app in the house. Nothing personal' },
   { key: 'todos:read',        label: 'Todos read',        detail: 'Read notes and checklists' },
   { key: 'todos:write',       label: 'Todos write',       detail: 'Create, update, delete, and toggle todo items' },
   { key: 'documents:read',    label: 'Documents read',    detail: 'Read documents when a document API is enabled' },

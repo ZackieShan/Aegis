@@ -61,13 +61,12 @@ def reader(tmp_path, monkeypatch):
     import core.database as cdb
     import services.home  # noqa: F401  its tables are part of what an account owns
     from services.library import additions, config, kiwix
-    from services.reader import content, kitchen, shelf
+    from services.reader import content, shelf
 
     engine = create_engine(f"sqlite:///{tmp_path / 'reader.db'}")
     cdb.Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     monkeypatch.setattr(shelf, "SessionLocal", factory)
-    monkeypatch.setattr(kitchen, "SessionLocal", factory)
     monkeypatch.setattr("src.constants.DATA_DIR", str(tmp_path))
     monkeypatch.setattr(config, "library_dir", lambda: tmp_path / "library")
     monkeypatch.setattr(config, "enabled", lambda: True)
@@ -91,7 +90,7 @@ def reader(tmp_path, monkeypatch):
         return found[0], found[1], found[2] or url
 
     monkeypatch.setattr(kiwix, "fetch_final", fetch_final)
-    return type("Reader", (), {"content": content, "shelf": shelf, "kitchen": kitchen, "add": additions, "pages": pages,
+    return type("Reader", (), {"content": content, "shelf": shelf, "add": additions, "pages": pages,
                                "asked": asked, "db": factory, "root": tmp_path})
 
 
@@ -400,11 +399,9 @@ def test_the_api_needs_a_signed_in_person(reader, monkeypatch):
     for method, path in (("get", "/api/reader/where"), ("get", "/api/reader/shelf"), ("get", "/api/reader/open?b=x&p=y"), ("get", "/api/reader/marks"),
                          ("get", "/api/reader/marks/export"), ("get", "/api/reader/collections"), ("get", "/api/reader/collections/x/documents"),
                          ("get", "/api/reader/items/i/pages"), ("get", "/api/reader/items/i/pages/1/image"), ("delete", "/api/reader/items/i"),
-                         ("delete", "/api/reader/marks/m"), ("get", "/api/kitchen/recipes"), ("get", "/api/kitchen/recipes/r"),
-                         ("delete", "/api/kitchen/recipes/r")):
+                         ("delete", "/api/reader/marks/m")):
         assert getattr(anonymous, method)(path).status_code == 401, path
-    for path, body in (("/api/reader/items/i/marks", {"quote": "x"}), ("/api/reader/marks/m/remember", {}), ("/api/kitchen/recipes", {"text": "x" * 40}),
-                       ("/api/kitchen/recipes/r/redo", {})):
+    for path, body in (("/api/reader/items/i/marks", {"quote": "x"}), ("/api/reader/marks/m/remember", {})):
         assert anonymous.post(path, json=body).status_code == 401, path
     assert reader.asked == []
 
@@ -491,25 +488,21 @@ def test_the_image_proxy_path_is_locked_down_by_the_middleware_too():
     assert "sandbox" not in browser.get("/read").headers["content-security-policy"]
 
 
-def test_deleting_an_account_takes_its_shelf_highlights_and_recipes(reader, monkeypatch):
+def test_deleting_an_account_takes_its_shelf_and_highlights(reader, monkeypatch):
     import core.database as cdb
     from services import account_data
-    from services.reader.models import KitchenRecipe, ReaderItem, ReaderMark
+    from services.reader.models import ReaderItem, ReaderMark
 
     monkeypatch.setattr(cdb, "SessionLocal", reader.db)
     for owner in ("alice", "bob"):
         item = _open(reader, owner)["item"]
         reader.shelf.add_mark(owner, item["id"], {"quote": "Boiling kills most pathogens."})
-        db = reader.db()
-        db.add(KitchenRecipe(id=f"r-{owner}", owner=owner, title="Jumbles", original="Roll out and bake.", data="{}"))
-        db.commit()
-        db.close()
-    for table in (ReaderItem.__table__, ReaderMark.__table__, KitchenRecipe.__table__):
+    for table in (ReaderItem.__table__, ReaderMark.__table__):
         assert account_data._their_rows(table, "alice") is not None
     account_data._erase_rows("alice")
     db = reader.db()
     try:
-        for model in (ReaderItem, ReaderMark, KitchenRecipe):
+        for model in (ReaderItem, ReaderMark):
             assert [row.owner for row in db.query(model).all()] == ["bob"], model.__tablename__
     finally:
         db.close()

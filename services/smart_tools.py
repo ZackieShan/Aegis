@@ -15,8 +15,9 @@ The same mechanism (a rule block that goes with a set of tools) is what stopped 
 arithmetic in its head. ``pick()`` is the interface; ``routes/chat_routes.py`` applies it, and the cards
 come from the tools themselves.
 
-"What is this?" — the third of the first three — is the camera: a photo is sorted and identified by
-``services/identify`` without any rule block at all.
+"What is this?" is the camera: a photo is sorted and identified by ``services/identify`` without any
+rule block at all. (There was a third, Dinner — a recipe found in the cookbooks and set out to cook from.
+It went when cooking moved to the Kitchen, an app of its own that Aegis only links to.)
 """
 
 from __future__ import annotations
@@ -34,8 +35,6 @@ class SmartTool:
     tools: Tuple[str, ...]
     rules: str
     required: Tuple[str, ...] = ()     # the steps that must have run before the job is done (a subset of ``tools``)
-    maybe: Optional[Pattern] = None     # words that set it off only when ``about`` is also in the message
-    about: Optional[Pattern] = None
 
 
 _OUTING = (r"(?:day )?(?:hike|hiking|walk|trek|backpacking|camping|camp(?:ing)? trip|camp ?out|fishing|hunt(?:ing)?|picnic|bike ride|cycling|"
@@ -68,44 +67,7 @@ Only when all five calls have been made, reply — in at most six short lines, i
 Do not print the packing list, and do not repeat the times of sunrise and sunset: their cards are under your reply. Give every link a tool result gave you, exactly as given.""",
 )
 
-DINNER = SmartTool(
-    key="dinner",
-    title="Finding something to cook",
-    # Set off only when a dish or ingredients are named: "what's for dinner?" with nothing else is a
-    # conversation, and the assistant asks what there is in the house.
-    trigger=re.compile(
-        r"\bwhat (?:can|could|should|shall) (?:i|we) (?:cook|bake)\b.{0,40}\b(?:with|from|out of|using)\b\s+\w"
-        r"|\b(?:walk|talk|take|guide) me through (?:a |an |the )?(?:recipe for|cooking|baking)\s+\w"
-        r"|\b(?:find|give|get|show) me (?:a |an |the )?(?:good |simple |easy |quick )?recipe (?:for|with|using)\s+\w"
-        r"|^(?:(?:a|an|any|one) )?(?:good |simple |easy |quick )?recipe (?:for|with|using)\s+\w"
-        r"|\bhow (?:do|would|can|should) (?:i|we|you) (?:cook|bake|roast|fry|grill|braise|stew)\s+\w", re.I),
-    # "What can I make with…" and "walk me through making…" are about food only when food is named:
-    # "what can I make with leftover wood" is not dinner.
-    maybe=re.compile(
-        r"\bwhat (?:can|could|should|shall) (?:i|we) (?:make|do)\b.{0,40}\b(?:with|from|out of|using)\b\s+\w"
-        r"|\bi(?:'ve| have) (?:got|only got)?\b.{3,60}\bwhat (?:can|could|should) (?:i|we) (?:make|cook|bake)\b"
-        r"|\b(?:walk|talk|take|guide) me through making\s+\w", re.I),
-    about=re.compile(
-        r"\b(?:chicken|beef|pork|lamb|mutton|venison|turkey|duck|ham|bacon|sausages?|mince|steak|ribs|meat(?:balls)?|fish|salmon|tuna|cod|trout|"
-        r"shrimp|prawns?|eggs?|milk|cream|butter|cheese|yogh?urt|flour|sugar|rice|pasta|noodles?|spaghetti|macaroni|bread|tortillas?|oats?|"
-        r"oatmeal|cornmeal|potato(?:es)?|tomato(?:es)?|onions?|garlic|carrots?|celery|beans?|lentils|chickpeas|corn|peas|spinach|kale|cabbage|"
-        r"broccoli|cauliflower|mushrooms?|peppers?|zucchini|courgettes?|squash|pumpkin|eggplant|aubergine|apples?|bananas?|lemons?|limes?|"
-        r"berries|strawberries|blueberries|peaches|pears?|honey|chocolate|cocoa|tofu|stock|broth|soup|stew|chili|chilli|curry|casserole|"
-        r"cake|pie|cookies|biscuits|pancakes?|waffles|muffins|pizza|salad|sauce|sandwich(?:es)?|dumplings|gravy|jam|"
-        r"leftover (?:chicken|turkey|ham|rice|pasta|roast|potatoes|vegetables)|leftovers|dinner|supper|lunch|breakfast|dessert)\b", re.I),
-    tools=("library_search", "manage_kitchen", "manage_lists", "manage_reminders"),
-    required=("library_search",),
-    rules="""## Dinner (a recipe, or cooking from what is in the house)
-The user wants something to cook. Do these steps with the tools, in this order:
-1. `library_search` with the dish or the ingredients they named and `"shelf": "Cooking"` (the cookbooks are in the library). Choose ONE recipe from the results: the dish they named, or the one that best fits what they have.
-2. `manage_kitchen` with `"action": "save"`, that recipe's own words unchanged in `text`, its name in `title`, and the book it came from in `source`. That sets it out for cooking a step at a time; do not convert its measures yourself.
-3. Only if they asked what they need to buy: `manage_lists` add, list "Shopping list", with the things the recipe needs that they did not say they have.
-4. Only if they said when they want to eat: `manage_reminders` create for when to start (that time minus the recipe's time), text "Start cooking: <the dish>".
-Then reply in at most three short lines: the dish and the book it is from; why it fits what they have and anything it needs that they did not mention; and that it is set out in the Kitchen, with the link the tool gave, exactly as given. Do not print the ingredients or the method: the recipe's card is under your reply.
-If the library has no recipe that fits, do not save anything: say so in one line, then give a simple method from general knowledge and say plainly that it is not from one of the cookbooks.""",
-)
-
-SMART_TOOLS: Tuple[SmartTool, ...] = (GOING_OUT, DINNER)
+SMART_TOOLS: Tuple[SmartTool, ...] = (GOING_OUT,)
 _BY_KEY = {tool.key: tool for tool in SMART_TOOLS}
 
 # "Remind me to plan the camping trip" is a reminder, not a plan; "add hiking boots to my list" is a list.
@@ -132,7 +94,5 @@ def pick(message: str) -> Optional[SmartTool]:
         return None
     for tool in SMART_TOOLS:
         if tool.trigger.search(text):
-            return tool
-        if tool.maybe is not None and tool.about is not None and tool.maybe.search(text) and tool.about.search(text):
             return tool
     return None

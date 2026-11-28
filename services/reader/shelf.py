@@ -64,6 +64,25 @@ def _mark_view(mark: ReaderMark, item: Optional[ReaderItem] = None) -> Dict[str,
 
 # ── opening ───────────────────────────────────────────────────────────────
 
+def _editions(book: str, path: str) -> Dict[str, Any]:
+    """What else the library holds of this same work: ``better`` — the edition
+    that stands in for this copy (a clean e-book of a scanned manual) — and
+    ``copies``, the ones this edition stands in for. Each ``{"title", "link"}``."""
+    from services.library import catalogue, shelves as library_shelves
+
+    def view(found: Dict[str, Any]) -> Dict[str, str]:
+        target = f"index/book_{found['key']}" if library_shelves.is_gutenberg(found["book"]) else str(found["key"])
+        return {"title": str(found.get("title") or "") or target.rsplit("/", 1)[-1],
+                "link": f"/read?b={quote(str(found['book']), safe='')}&p={quote(target, safe='/')}"}
+
+    try:
+        better = catalogue.better_edition(book, path)
+        return {"better": view(better) if better else None,
+                "copies": [view(found) for found in catalogue.stands_in_for(book, path, limit=6)]}
+    except Exception:                       # never a reason not to open the document
+        return {"better": None, "copies": []}
+
+
 def open_document(owner: Optional[str], url: str = "", book: str = "", path: str = "", page: int = 0) -> Dict[str, Any]:
     """Open something from the library: put it on the shelf (or bring it to
     the front) and return what there is to read, with the person's marks."""
@@ -98,6 +117,7 @@ def open_document(owner: Optional[str], url: str = "", book: str = "", path: str
         else:
             result["content"] = {"pages": content.pages(book, path, item.page), "total": total,
                                  "original": content.library_url(book, path, item.page)}
+        result["content"]["editions"] = _editions(book, path)
         marks = _mine(db.query(ReaderMark), ReaderMark, owner).filter(ReaderMark.item_id == item.id) \
             .order_by(ReaderMark.page, ReaderMark.start).all()
         result["marks"] = [_mark_view(mark) for mark in marks]

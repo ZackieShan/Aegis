@@ -819,16 +819,17 @@ async def do_ui_control(content: str, session_id: Optional[str] = None, owner: O
         _words = [w for w in " ".join(parts[1:]).lower().replace("-", " ").replace("_", " ").split()
                   if w not in ("the", "my", "a", "panel", "window")]
         panel = "model_shopper" if _words[:2] == ["model", "shopper"] else (_words[0] if _words else "")
-        # "cookbook" and "recipes" mean food now. The Kitchen and the Reader are
-        # pages of their own rather than panels over the chat: the app takes the
-        # person there once this reply has finished (chatStream.js), and the
+        # "cookbook" and "recipes" mean food now, and food is the Kitchen: an app
+        # of its own that Aegis only links to (/kitchen forwards to it). It and
+        # the Reader are pages rather than panels over the chat: the app takes
+        # the person there once this reply has finished (chatStream.js), and the
         # link is in the result for anywhere that cannot (a phone notification,
         # another client).
         if panel in ("kitchen", "cookbook", "recipes", "recipe", "cooking") or _words[:2] == ["cook", "book"]:
             return {
                 "ui_event": "open_panel",
                 "panel": "kitchen",
-                "results": "Opening the Kitchen — the user is taken to it when this reply ends. Its link, if they need it: [Kitchen](/kitchen)",
+                "results": "Opening the Kitchen (a separate app: the household's cookbooks and saved recipes) — the user is taken to it when this reply ends. Its link, if they need it: [Kitchen](/kitchen)",
             }
         if panel in ("reader", "bookshelf", "shelf"):
             return {
@@ -1177,11 +1178,38 @@ async def do_generate_image(
     if not size:
         size = "1024x1024"
 
-    # Use admin-configured model/quality if not specified by the tool call
+    # No model named by the caller or the style: the person's own setting, else the quickest good ComfyUI
+    # workflow, else the model server's auto-detection below (src/media_choice says why in that order).
+    # A configured model that turns out not to be served is still handed on as it is: the code below falls
+    # back from it and says which model was the broken one.
+    _comfy_ready: list = []
     if not model_spec:
-        model_spec = _settings.get("image_model", "")
+        _configured = _settings.get("image_model", "")
+        try:
+            from src import media_choice
+            _comfy_ready = await media_choice.comfy_image_models()
+            model_spec = (await media_choice.image_model(owner)) or _configured
+        except Exception:
+            model_spec = _configured
+    else:
+        try:
+            from src import media_choice
+            _comfy_ready = await media_choice.comfy_image_models()
+        except Exception:
+            _comfy_ready = []
     if quality == "medium" and _settings.get("image_quality"):
         quality = _settings["image_quality"]
+
+    # A ComfyUI workflow renders on the second engine, whoever asked for the picture (the Studio, /image, or
+    # a chat that says "make me a picture of ..."). Until this, only the Studio's route could reach one.
+    if model_spec and model_spec in _comfy_ready:
+        from src import comfy_images
+        logger.info(f"Image generation: model={model_spec} (ComfyUI), size={size}, style={(_style or {}).get('id') or '-'}, "
+                    f"seed={seed if seed is not None else '-'}, prompt={prompt[:100]}")
+        return await comfy_images.generate(
+            model_spec, prompt, owner=owner, session_id=session_id, style=_style,
+            size=size, seed=seed, steps=steps, negative_prompt=negative_prompt or "",
+        )
 
     # Auto-detect best available image model if still not set. qwen-image is
     # the local diffusion pipeline (sd-server behind llama-swap) — preferred

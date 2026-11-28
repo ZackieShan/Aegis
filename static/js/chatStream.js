@@ -180,8 +180,9 @@ export function handleUIControl(uiData) {
           if (fn) fn();
         }).catch(function(){});
       } else if (panel === 'kitchen' || panel === 'reader') {
-        // The Kitchen and the Reader are pages of their own. Go there once the
-        // reply has finished, so the answer is not cut off part-way.
+        // The Kitchen (an app of its own these days: /kitchen forwards to it)
+        // and the Reader are pages, not panels. Go there once the reply has
+        // finished, so the answer is not cut off part-way.
         var pageFor = panel === 'kitchen' ? '/kitchen' : '/read';
         var goThere = function() { window.location.href = pageFor; };
         if (window.__aegisChatBusy) {

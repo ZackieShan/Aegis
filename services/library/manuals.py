@@ -211,6 +211,20 @@ def _shelf_filter(conn: sqlite3.Connection, shelf: str, skip_fiction: bool) -> T
             f"OR (s.shelf IS NULL AND d.book IN ({marks})))", [shelf, like] + whole)
 
 
+def _replaced_filter(conn: sqlite3.Connection) -> str:
+    """An SQL condition that leaves out the pages of copies a better edition
+    stands in for (``catalogue.apply_replaced``): the scan of a manual is not
+    searched when its clean e-book is. "" when there are none, or the index
+    predates this."""
+    try:
+        if conn.execute("SELECT 1 FROM replaced WHERE live = 1 LIMIT 1").fetchone() is None:
+            return ""
+    except sqlite3.Error:
+        return ""
+    return (f" AND rowid / {_PAGE_FACTOR} NOT IN (SELECT d.id FROM docs d JOIN replaced r "
+            "ON r.book = d.book AND r.key = d.path WHERE r.live = 1)")
+
+
 def search(query: str, count: int = 8, per_doc: int = 2, shelf: str = "", skip_fiction: bool = False) -> List[dict]:
     """Best-matching manual pages for a question.
 
@@ -230,6 +244,7 @@ def search(query: str, count: int = 8, per_doc: int = 2, shelf: str = "", skip_f
     if conn is None:
         return []
     only, only_values = _shelf_filter(conn, shelf, skip_fiction)
+    only += _replaced_filter(conn)
     sql = (
         "SELECT rowid, snippet(pages, 0, '', '', ' … ', 48) AS snip, text, title, "
         f"bm25(pages, 1.0, 6.0) AS score FROM pages WHERE pages MATCH ?{only} "

@@ -1,5 +1,5 @@
 """Two features were renamed so that "cookbook" and "recipes" only ever mean
-cooking (the Kitchen):
+cooking (the Kitchen — which has since become an app of its own that Aegis links to):
 
     Cookbook  ->  Model Shopper   (find, download and serve models)
     Recipes   ->  Automations     (workflows you run, schedule and build)
@@ -42,10 +42,11 @@ def test_the_sidebar_and_windows_show_the_new_names():
     assert not re.search(r'(?:title|aria-label|placeholder)="[^"]*\b(?:Cookbook|Recipes)\b', page)
 
 
-def test_the_kitchen_keeps_the_cooking_words():
+def test_the_kitchen_is_no_longer_a_row_of_its_own():
+    """It is an app of its own now, reached like every other app: through "Other apps"."""
     page = _read("index.html")
-    assert 'id="tool-kitchen-link" href="/kitchen"' in page
-    assert "recipes set out for cooking" in page
+    assert "tool-kitchen-link" not in page and 'href="/kitchen"' not in page and "recipes set out for cooking" not in page
+    assert 'id="tool-apps-btn"' in page
 
 
 def test_the_automations_window_never_says_recipe():
@@ -68,7 +69,7 @@ def test_no_page_script_shows_the_word_cookbook():
     for path in sorted(STATIC.rglob("*.js")):
         rel = path.relative_to(STATIC).as_posix()
         if rel.startswith("lite/") or "/vendor/" in rel or rel.endswith(".min.js"):
-            continue                                         # the Kitchen's own pages: its cookbook is a real one
+            continue                                         # the family pages: a cookbook named there is a real one
         for number, line in enumerate(_code_lines(path.read_text(encoding="utf-8")).splitlines(), 1):
             code = re.sub(r"//.*$", "", line)
             if re.search(r"(?<![\w$./-])Cookbook(?![\w$(])", re.sub(r"[A-Za-z_$][\w$]*Cookbook\w*", "", code)) and "_renamed('Cookbook'" not in code:
@@ -141,8 +142,8 @@ def test_the_assistant_opens_automations_by_name():
 
 
 def test_cookbook_and_recipes_now_lead_to_the_kitchen():
-    """The Kitchen is a page of its own: the app goes there when the reply ends,
-    and the link is in the result for anywhere that cannot."""
+    """The Kitchen is somewhere else (an app of its own; /kitchen forwards to it): the app goes
+    there when the reply ends, and the link is in the result for anywhere that cannot."""
     for said in ("open_panel cookbook", "open_panel recipes", "open_panel my cookbook", "open_panel kitchen", "open_panel cook book"):
         result = _ui(said)
         assert result.get("ui_event") == "open_panel" and result.get("panel") == "kitchen", (said, result)
@@ -176,17 +177,16 @@ def _hinted(query):
     return index.get_tools_for_query(query, always_include={"web_fetch"})
 
 
-def test_my_cookbook_means_the_kitchen_not_the_model_servers():
+def test_my_cookbook_means_food_not_the_model_servers():
     for said in ("what's in my cookbook", "add this to the cookbook", "show me the recipes I saved"):
         tools = _hinted(said)
-        assert "manage_kitchen" in tools, said
+        assert "manage_kitchen" not in tools, said                    # Aegis has no kitchen tool: the Kitchen is an app of its own
         assert "list_served_models" not in tools and "stop_served_model" not in tools, said
 
 
 def test_the_model_shopper_brings_in_the_model_tools():
     for said in ("what is in the model shopper", "is the shopper showing anything", "what's running right now", "stop cookbook"):
         assert "list_served_models" in _hinted(said), said
-    assert "manage_kitchen" not in _hinted("what's running in the model shopper")
 
 
 def test_only_talk_about_models_loads_the_model_serving_rules():

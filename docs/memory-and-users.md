@@ -141,7 +141,7 @@ digest is cleared until it is rewritten from the notes that remain.
 | Role | For | The assistant may, for them |
 |---|---|---|
 | **Administrator** | whoever runs the server | everything, including the shell, server files, other machines, settings |
-| **Member** | the [family screen](home.md) and its pages (Kitchen, Reader, Translate, Almanac, Memory) | keep lists, reminders, trackers, boards and recipes; remember on request; use their calendar |
+| **Member** | the [family screen](home.md) and its pages (Reader, Translate, Almanac, Memory) | keep lists, reminders, trackers and boards; remember on request; use their calendar |
 | **Household** | the same screen, signing in with a PIN | the same, in plain language |
 | **Guest** | chat only | nothing; nothing is remembered |
 
@@ -204,8 +204,8 @@ stored is a separate question, and you answer it in the same step:
   erases nothing and gives everything to the next account created with that
   username — the way to give the same person their account back.
 - **Erase it.** Chats, memory (facts, profile, topics, digests, history),
-  lists, reminders, trackers, boards and their pictures, their reading shelf,
-  highlights and recipes, notes, calendars,
+  lists, reminders, trackers, boards and their pictures, their reading shelf
+  and highlights, notes, calendars,
   tasks, documents, uploaded files, generated images, research reports and
   skills they wrote. Other people's data and anything shared are not
   touched. If part of it cannot be removed, the account is still deleted,

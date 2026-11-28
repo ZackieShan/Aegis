@@ -187,33 +187,51 @@ _DETECTED = [
 
 def test_pick_video_model_prefers_served_setting(monkeypatch):
     import routes.video_routes as vr
+    from src import media_choice
 
-    monkeypatch.setattr(vr, "get_user_setting", lambda key, owner, default=None: "ltx2.3-video")
-    assert vr._pick_video_model("me", _DETECTED) == "ltx2.3-video"
+    monkeypatch.setattr(media_choice, "_setting", lambda key, owner: "ltx2.3-video")
+    assert vr._pick_video_model("me", _DETECTED, []) == "ltx2.3-video"
 
 
 def test_pick_video_model_falls_back_when_setting_unserved(monkeypatch):
     import routes.video_routes as vr
+    from src import media_choice
 
-    monkeypatch.setattr(vr, "get_user_setting", lambda key, owner, default=None: "hunyuan-t2v")
-    assert vr._pick_video_model("me", _DETECTED) == "wan2.2-t2v"
+    monkeypatch.setattr(media_choice, "_setting", lambda key, owner: "hunyuan-t2v")
+    assert vr._pick_video_model("me", _DETECTED, []) == "wan2.2-t2v"
 
 
 def test_pick_video_model_defaults_to_first_detected(monkeypatch):
     import routes.video_routes as vr
+    from src import media_choice
 
-    monkeypatch.setattr(vr, "get_user_setting", lambda key, owner, default=None: "")
-    assert vr._pick_video_model("me", _DETECTED) == "wan2.2-t2v"
+    monkeypatch.setattr(media_choice, "_setting", lambda key, owner: "")
+    assert vr._pick_video_model("me", _DETECTED, []) == "wan2.2-t2v"
 
 
 def test_pick_video_model_reads_global_fallback(monkeypatch):
     import routes.video_routes as vr
+    import src.settings as settings
 
     # get_user_setting's default arg carries the global setting — a user with
     # no per-user pref should land on the admin-configured global value.
-    monkeypatch.setattr(vr, "get_setting", lambda key, default="": "ltx2.3-video")
-    monkeypatch.setattr(vr, "get_user_setting", lambda key, owner, default=None: default)
-    assert vr._pick_video_model("me", _DETECTED) == "ltx2.3-video"
+    monkeypatch.setattr(settings, "get_setting", lambda key, default="": "ltx2.3-video")
+    monkeypatch.setattr(settings, "get_user_setting", lambda key, owner, default=None: default)
+    assert vr._pick_video_model("me", _DETECTED, []) == "ltx2.3-video"
+
+
+def test_pick_video_model_honours_a_comfyui_setting_beside_model_server_models(monkeypatch):
+    """The bug: with any video model on the model server, a ComfyUI workflow named in the setting counted as
+    "not served" and every video went to the model server's first one."""
+    import routes.video_routes as vr
+    from src import media_choice
+
+    comfy = [{"model": "comfy-wan2.2-t2v"}, {"model": "comfy-ltx2-19b-fast"}]
+    monkeypatch.setattr(media_choice, "_setting", lambda key, owner: "comfy-wan2.2-t2v")
+    assert vr._pick_video_model("me", _DETECTED, comfy) == "comfy-wan2.2-t2v"
+    # ...and with nothing set, a ComfyUI workflow before the model server's (its jobs queue instead of evicting)
+    monkeypatch.setattr(media_choice, "_setting", lambda key, owner: "")
+    assert vr._pick_video_model("me", _DETECTED, comfy) == "comfy-ltx2-19b-fast"
 
 
 def test_video_model_setting_registered():

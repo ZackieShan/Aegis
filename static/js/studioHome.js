@@ -34,11 +34,13 @@ const COPY = {
   edit: { ask: 'Describe the change', hint: 'Make it winter, with snow on the roof', go: 'Change the picture', noun: 'picture' },
   video: { ask: 'Describe the video', hint: 'Waves rolling onto a rocky shore at dawn, slow camera pan', go: 'Make the video', noun: 'video' },
   animate: { ask: 'Describe how it should move', hint: 'The clouds drift, the water ripples, slow zoom in', go: 'Animate the picture', noun: 'video' },
-  audio: { ask: 'What kind of song?', hint: 'Upbeat folk, banjo and fiddle, warm female vocals', go: 'Make the song', noun: 'song' },
+  audio: { ask: 'What should the song be?', hint: 'A punk rock song about my dog who steals socks', go: 'Make the song', noun: 'song' },
   voice: { ask: 'What should it say?', hint: 'Good morning! Coffee is ready and it is going to be a sunny day.', go: 'Speak it', noun: 'recording' },
 };
 const SHAPES = {
-  image: [['square', 'Square', [768, 768], [1024, 1024]], ['wide', 'Wide', [1024, 576], [1344, 768]], ['tall', 'Tall', [576, 1024], [768, 1344]]],
+  // About a megapixel, or about one and a half for "Bigger". Not more: at 1536x1536 the picture engine's memory use
+  // runs away (measured: 25 GB at 1024x1024, 31 GB at 1280x1280, past 40 GB and into swap at 1536x1536).
+  image: [['square', 'Square', [1024, 1024], [1280, 1280]], ['wide', 'Wide', [1344, 768], [1536, 864]], ['tall', 'Tall', [768, 1344], [864, 1536]]],
   video: [['wide', 'Wide', [832, 480]], ['tall', 'Tall', [480, 832]], ['square', 'Square', [624, 624]]],
 };
 const LENGTHS = { video: [[3, '3 s'], [5, '5 s'], [8, '8 s']], audio: [[30, '30 s'], [60, '1 min'], [120, '2 min'], [180, '3 min']] };
@@ -50,7 +52,7 @@ const S = {
   drafts: {
     image: { prompt: '', shape: 'square', shapeChosen: false, big: false, style: '', model: '', negative: '', steps: '', seed: '' },
     video: { prompt: '', shape: 'wide', seconds: 5, style: '', model: '', seed: '' },
-    audio: { prompt: '', lyrics: '', seconds: 60, model: '', seed: '' },
+    audio: { prompt: '', lyrics: '', instrumental: false, seconds: 60, model: '', seed: '' },
     voice: { prompt: '', voice: '' },
   },
   source: null,          // {id, url, prompt}: a picture to change (image) or animate (video)
@@ -158,7 +160,7 @@ function modelsFor(which) {
   if (which === 'edit') return options.models.image.filter((m) => EDIT_MODEL.test(m.model));
   if (which === 'image') return options.models.image.filter((m) => !EDIT_MODEL.test(m.model));
   if (which === 'animate') return options.models.video.filter((m) => (m.i2v !== undefined ? m.i2v : /(?:^|[/\-_.])(?:ltx[0-9.]*|i2v)(?:$|[/\-_.])/i.test(m.model)));
-  if (which === 'video') return options.models.video;
+  if (which === 'video') return options.models.video.filter((m) => m.t2v !== false);                     // not the ones that can only animate a still
   if (which === 'audio') return options.models.audio;
   return [];
 }
@@ -200,10 +202,11 @@ async function poll() {
         const status = String(state.status || '');
         if (typeof state.progress === 'number') job.progress = state.progress > 1 ? state.progress / 100 : state.progress;
         job.queueId = state.queue_id || job.queueId;
-        if (status === 'done') finish(job, { type: job.kind === 'audio' ? 'audio' : (job.kind === 'video' ? 'video' : 'image'), url: state.video_url, id: state.image_id });
+        if (status === 'done') finish(job, { type: job.kind === 'audio' ? 'audio' : (job.kind === 'video' ? 'video' : 'image'), url: state.video_url, id: state.image_id, song: state.song || null });
         else if (status === 'error') finish(job, null, state.error || 'It failed without saying why.');
         else if (status === 'canceled' || status === 'cancelled') finish(job, null, 'cancelled');
-        else job.detail = status === 'queued' ? 'Waiting for its turn' : 'Working';
+        else job.detail = state.stage === 'writing' ? 'Writing the song' : (state.stage === 'finishing' ? 'Finishing the sound'
+          : (status === 'queued' ? 'Waiting for its turn' : 'Working'));
       } catch (error) {
         job.misses = (job.misses || 0) + 1;                       // the server restarting loses its job list
         if (job.misses >= 5) finish(job, null, 'Lost track of it. If it finished, it is in the Gallery.');
@@ -305,10 +308,11 @@ async function make() {
       addJob({ kind: 'video', title, again, jobId: started.job_id, model: started.model, detail: 'Waiting for its turn', from: which === 'animate' ? S.source.url : '' });
     } else if (which === 'audio') {
       const body = { tags: prompt, lyrics: (draft.lyrics || '').trim(), seconds: Math.max(10, Math.min(600, Number(draft.seconds) || 60)) };
+      if (draft.instrumental && !body.lyrics) body.instrumental = true;
       if (model) body.model = model;
       if (seed !== undefined) body.seed = seed;
       started = await post('/api/audio/generate', body);
-      addJob({ kind: 'audio', title, again, jobId: started.job_id, model: started.model, detail: 'Waiting for its turn' });
+      addJob({ kind: 'audio', title, again, jobId: started.job_id, model: started.model, detail: started.writing ? 'Writing the song' : 'Waiting for its turn' });
     }
     if (S.source && (which === 'edit' || which === 'animate')) { S.source = null; S.sourceFor = ''; draw(); }
   } catch (error) {
@@ -361,6 +365,18 @@ function resultView(job) {
     preview = el('video', { class: 'sh-preview', src: result.url, controls: true, loop: true, playsinline: true, preload: 'metadata' });
   } else {
     preview = el('audio', { class: 'sh-audio', src: result.url, controls: true, preload: 'metadata' });
+    const song = result.song;
+    if (song) {
+      const facts = [song.title, song.bpm ? `${song.bpm} BPM` : '', song.keyscale || '', song.instrumental ? 'no singing' : ''].filter(Boolean).join(' · ');
+      const about = el('div', { class: 'sh-song' }, facts ? el('div', { class: 'sh-song-facts' }, facts) : null, song.tags ? el('div', { class: 'sh-hint' }, song.tags) : null);
+      if (!song.instrumental && song.lyrics) {
+        const words = el('div', { class: 'sh-song-words', hidden: true }, song.lyrics);
+        const toggle = el('button', { type: 'button', class: 'sh-act', 'aria-expanded': 'false', onclick: () => { words.hidden = !words.hidden; toggle.textContent = words.hidden ? 'Show the words' : 'Hide the words'; toggle.setAttribute('aria-expanded', String(!words.hidden)); } }, 'Show the words');
+        const own = el('button', { type: 'button', class: 'sh-act', title: 'Put these words in the box to change them and make the song again', onclick: () => { S.kind = 'audio'; S.drafts.audio = { ...S.drafts.audio, prompt: (job.again && job.again.draft && job.again.draft.prompt) || S.drafts.audio.prompt, lyrics: song.lyrics, instrumental: false }; draw(); } }, 'Change the words');
+        put(about, el('div', { class: 'sh-acts' }, toggle, own), words);
+      }
+      preview = [preview, about];
+    }
   }
   put(actions, open, save, reuse);
   return [preview, actions];
@@ -514,7 +530,8 @@ function draw() {
     if (which === 'audio') {
       const lyrics = el('textarea', { class: 'sh-prompt', rows: '4', placeholder: '[Verse]\nMorning light on the kitchen floor…\n\n[Chorus]\n…', 'aria-label': 'Lyrics (optional)', oninput: (event) => { draft.lyrics = event.target.value; } });
       lyrics.value = draft.lyrics || '';
-      form.append(field('Lyrics (optional)', lyrics, 'Leave empty for music without singing. [Verse] and [Chorus] lines shape the song.'));
+      form.append(field('Your own words (optional)', lyrics, 'Leave empty and the words are written for you. [Verse] and [Chorus] lines shape the song.'));
+      form.append(el('label', { class: 'sh-check' }, el('input', { type: 'checkbox', checked: Boolean(draft.instrumental), onchange: (event) => { draft.instrumental = event.target.checked; } }), 'No singing, music only'));
     }
     if (which === 'voice' && options) {
       form.append(field('Voice', el('select', { class: 'sh-input', onchange: (event) => { draft.voice = event.target.value; } },

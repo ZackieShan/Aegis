@@ -15,6 +15,11 @@ database next to the page index):
 
 ``build()`` is the batch job (``aegis-library shelve``): cheap, repeatable,
 and it never overwrites what a person or a model decided with a rule.
+
+Two things take an item off the shelves without removing it from the library:
+the owner's cut (``keeping``) and a better edition standing in for it
+(``<library>/replaced.tsv``, see ``apply_replaced``): a scanned manual whose
+clean e-book is here too is listed and searched once, as the e-book.
 """
 
 from __future__ import annotations
@@ -57,6 +62,16 @@ CREATE TABLE IF NOT EXISTS shelf_sources (
     items     INTEGER NOT NULL DEFAULT 0,
     built_at  REAL
 );
+CREATE TABLE IF NOT EXISTS replaced (
+    book      TEXT NOT NULL,
+    key       TEXT NOT NULL,
+    by_book   TEXT NOT NULL,
+    by_key    TEXT NOT NULL,
+    why       TEXT NOT NULL DEFAULT '',
+    live      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (book, key)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS replaced_by_edition ON replaced (by_book, by_key);
 """
 
 # Added after the first release of the shelves: how well read a book is, and
@@ -73,6 +88,10 @@ def migrate(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE shelf_items ADD COLUMN {name} {kind}")
     conn.execute("CREATE INDEX IF NOT EXISTS shelf_items_kept ON shelf_items (kept, shelf, title COLLATE NOCASE)")
 
+
+# shelf_items.kept: on the shelves, below the owner's cut, or set aside because
+# a better edition of the same thing stands in for it.
+ON_SHELF, BELOW_CUT, REPLACED = 1, 0, -1
 
 # Who decided: a later, weaker source never replaces an earlier, stronger one.
 _RANK = {"person": 5, "model": 4, "catalogue": 3, "folder": 2, "rule": 1, "": 0}
@@ -103,7 +122,9 @@ def _row(row: sqlite3.Row) -> dict:
     keys = row.keys()
     return {"book": row["book"], "key": row["key"], "title": row["title"], "author": row["author"], "dates": row["dates"],
             "year": row["year"], "shelf": row["shelf"], "form": row["form"], "note": row["note"], "source": row["source"],
-            "rating": row["rating"] if "rating" in keys else None, "kept": bool(row["kept"]) if "kept" in keys else True}
+            "rating": row["rating"] if "rating" in keys else None,
+            "kept": row["kept"] == ON_SHELF if "kept" in keys else True,
+            "replaced": "kept" in keys and row["kept"] == REPLACED}
 
 
 # ── the owner's cut ────────────────────────────────────────────────────────
@@ -146,8 +167,9 @@ def apply_cut(conn: sqlite3.Connection) -> dict:
     rule = keeping()
     if rule["min_rating"] <= 0:
         conn.execute("UPDATE shelf_items SET kept = 1 WHERE kept != 1")
+        apply_replaced(conn)
         conn.commit()
-        return {"min_rating": 0, "kept": conn.execute("SELECT count(*) FROM shelf_items").fetchone()[0], "hidden": 0}
+        return {"min_rating": 0, "kept": conn.execute("SELECT count(*) FROM shelf_items WHERE kept = 1").fetchone()[0], "hidden": 0}
     whole_sql, whole_values = "0", []
     if rule["keep_whole"]:
         whole_sql = " OR ".join("shelf = ? OR shelf LIKE ?" for _ in rule["keep_whole"])
@@ -167,6 +189,7 @@ def apply_cut(conn: sqlite3.Connection) -> dict:
             "UPDATE shelf_items SET kept = 1 WHERE kept = 0 AND (book, key) IN ("
             "SELECT book, key FROM (SELECT book, key, ROW_NUMBER() OVER (PARTITION BY shelf ORDER BY rating DESC, key) AS place "
             "FROM shelf_items WHERE book LIKE 'gutenberg%') WHERE place <= ?)", (rule["keep_per_shelf"],))
+    apply_replaced(conn)
     conn.commit()
     kept = conn.execute("SELECT count(*) FROM shelf_items WHERE kept = 1").fetchone()[0]
     hidden = conn.execute("SELECT count(*) FROM shelf_items WHERE kept = 0").fetchone()[0]
@@ -229,8 +252,12 @@ def _has_cut(conn: sqlite3.Connection) -> bool:
 
 
 def _kept_sql(conn: sqlite3.Connection, everything: bool) -> str:
-    """`` AND kept = 1`` unless everything is wanted (or the index predates the cut)."""
-    return "" if everything or not _has_cut(conn) else " AND kept = 1"
+    """`` AND kept = 1`` — or, when everything is wanted, all but the copies a
+    better edition stands in for (those are the same thing twice, not more to
+    read). Nothing when the index predates the cut."""
+    if not _has_cut(conn):
+        return ""
+    return " AND kept >= 0" if everything else " AND kept = 1"
 
 
 def counts(everything: bool = False) -> Dict[str, int]:
@@ -464,8 +491,8 @@ def refile(book: str, key: str, shelf: str) -> dict:
         row = conn.execute("SELECT * FROM shelf_items WHERE book = ? AND key = ?", (book, key)).fetchone()
         if row is None:
             raise ValueError("That is not something the catalogue files one by one.")
-        conn.execute("UPDATE shelf_items SET shelf = ?, source = 'person', kept = 1, filed_at = ? WHERE book = ? AND key = ?",
-                     (target, time.time(), book, key))
+        conn.execute("UPDATE shelf_items SET shelf = ?, source = 'person', kept = CASE WHEN kept = ? THEN kept ELSE 1 END, "
+                     "filed_at = ? WHERE book = ? AND key = ?", (target, REPLACED, time.time(), book, key))
         conn.commit()
         title = row["title"]
     finally:
@@ -496,6 +523,167 @@ def lookup_title(reference: str, limit: int = 5) -> List[dict]:
     finally:
         conn.close()
     return find(reference, limit=limit)
+
+
+# ── a better edition stands in ─────────────────────────────────────────────
+#
+# The library often holds one work twice: a scanned PDF from a pack and the
+# same manual as a clean e-book, a photographed old book and Project
+# Gutenberg's proof-read text. ``<library>/replaced.tsv`` lists the copies
+# that give way — one line each, tab-separated:
+#
+#     collection <TAB> key <TAB> better edition's collection <TAB> its key <TAB> why
+#
+# (a key is a document's path inside its collection, or a Project Gutenberg
+# book's number). The copy that gives way is left off the shelves and out of
+# searches; nothing is deleted or moved, and the line only counts while the
+# better edition is really in the library — take the e-book away and the old
+# copy is back. Delete a line (or the file) to undo it.
+
+REPLACED_NAME = "replaced.tsv"
+_REPLACED_HEAD = (
+    "# Copies a better edition stands in for. They stay in the library but are left off the shelves and out of searches.\n"
+    "# One line each, tab-separated: collection, key, the better edition's collection, its key, why.\n"
+    "# Delete a line to bring that copy back, then run: aegis-library shelve\n")
+
+
+def replaced_path() -> Path:
+    return config.library_dir() / REPLACED_NAME
+
+
+def read_replaced(path: Optional[Path] = None) -> List[dict]:
+    """The lines of ``replaced.tsv``; [] when there is none. A later line for
+    the same copy wins; a line naming a copy as its own better edition is
+    dropped."""
+    path = path or replaced_path()
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return []
+    rows: Dict[Tuple[str, str], dict] = {}
+    for line in raw.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = [part.strip() for part in line.split("\t")]
+        if len(parts) < 4 or not all(parts[:4]) or (parts[0], parts[1]) == (parts[2], parts[3]):
+            continue
+        rows[(parts[0], parts[1])] = {"book": parts[0], "key": parts[1], "by_book": parts[2], "by_key": parts[3],
+                                      "why": parts[4] if len(parts) > 4 else ""}
+    return list(rows.values())
+
+
+def write_replaced(rows: Iterable[dict], path: Optional[Path] = None) -> int:
+    """Write the list (whole, sorted, through a temporary file). Returns how
+    many lines it holds."""
+    path = path or replaced_path()
+    clean = {}
+    for row in rows:
+        book, key = str(row.get("book") or "").strip(), str(row.get("key") or "").strip()
+        by_book, by_key = str(row.get("by_book") or "").strip(), str(row.get("by_key") or "").strip()
+        if not (book and key and by_book and by_key) or (book, key) == (by_book, by_key):
+            continue
+        if any("\t" in value or "\n" in value for value in (book, key, by_book, by_key)):
+            continue
+        clean[(book, key)] = (by_book, by_key, re.sub(r"\s+", " ", str(row.get("why") or "")).strip()[:300])
+    lines = [f"{book}\t{key}\t{by_book}\t{by_key}\t{why}" for (book, key), (by_book, by_key, why) in sorted(clean.items())]
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(_REPLACED_HEAD + "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    temporary.replace(path)
+    return len(lines)
+
+
+def apply_replaced(conn: sqlite3.Connection) -> int:
+    """Bring the index in line with ``replaced.tsv`` and mark the shelves:
+    a copy whose better edition is here gives way (``kept = REPLACED``), and
+    the edition that stands in is on the shelf whatever the cut says. Returns
+    how many copies give way. Does not commit. Runs at the end of
+    ``apply_cut``, so after every build."""
+    try:
+        conn.execute("SELECT 1 FROM replaced LIMIT 1")
+    except sqlite3.Error:
+        return 0                                         # an index no writing connection has opened since this was added
+    conn.execute("DELETE FROM replaced")
+    conn.executemany("INSERT OR REPLACE INTO replaced (book, key, by_book, by_key, why, live) VALUES (?,?,?,?,?,0)",
+                     [(row["book"], row["key"], row["by_book"], row["by_key"], row["why"]) for row in read_replaced()])
+    # It counts only while the better edition is here — and is not itself a copy that gives way.
+    conn.execute(
+        "UPDATE replaced SET live = 1 WHERE "
+        "(EXISTS (SELECT 1 FROM docs d WHERE d.book = replaced.by_book AND d.path = replaced.by_key) "
+        " OR EXISTS (SELECT 1 FROM shelf_items s WHERE s.book = replaced.by_book AND s.key = replaced.by_key)) "
+        "AND NOT EXISTS (SELECT 1 FROM replaced other WHERE other.book = replaced.by_book AND other.key = replaced.by_key)")
+    conn.execute("UPDATE shelf_items SET kept = ? WHERE (book, key) IN (SELECT book, key FROM replaced WHERE live = 1)", (REPLACED,))
+    conn.execute("UPDATE shelf_items SET kept = 1 WHERE kept = 0 AND (book, key) IN (SELECT by_book, by_key FROM replaced WHERE live = 1)")
+    return int(conn.execute("SELECT count(*) FROM replaced WHERE live = 1").fetchone()[0])
+
+
+def _edition(conn: sqlite3.Connection, book: str, key: str) -> dict:
+    row = conn.execute("SELECT title FROM shelf_items WHERE book = ? AND key = ?", (book, key)).fetchone()
+    if row is None and not shelves.is_gutenberg(book):
+        row = conn.execute("SELECT title FROM docs WHERE book = ? AND path = ?", (book, key)).fetchone()
+    return {"book": book, "key": key, "title": row["title"] if row is not None else "", "url": link(book, key)}
+
+
+def better_edition(book: str, path: str) -> Optional[dict]:
+    """The edition that stands in for this copy — ``{"book", "key", "title",
+    "url", "why"}`` — or None when it is nobody's second copy."""
+    key = item_key(book, path)
+    conn = manuals.connect(readonly=True)
+    if conn is None or not key:
+        if conn is not None:
+            conn.close()
+        return None
+    try:
+        row = conn.execute("SELECT by_book, by_key, why FROM replaced WHERE book = ? AND key = ? AND live = 1", (book, key)).fetchone()
+        if row is None:
+            return None
+        return dict(_edition(conn, row["by_book"], row["by_key"]), why=row["why"])
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+
+
+def stands_in_for(book: str, path: str, limit: int = 12) -> List[dict]:
+    """The copies this edition stands in for (each ``{"book", "key", "title", "url", "why"}``)."""
+    key = item_key(book, path)
+    conn = manuals.connect(readonly=True)
+    if conn is None or not key:
+        if conn is not None:
+            conn.close()
+        return []
+    try:
+        rows = conn.execute("SELECT book, key, why FROM replaced WHERE by_book = ? AND by_key = ? AND live = 1 ORDER BY book, key LIMIT ?",
+                            (book, key, max(1, int(limit)))).fetchall()
+        return [dict(_edition(conn, row["book"], row["key"]), why=row["why"]) for row in rows]
+    except sqlite3.Error:
+        return []
+    finally:
+        conn.close()
+
+
+def replaced_list(query: str = "", offset: int = 0, limit: int = 60) -> dict:
+    """What gives way to what: ``{"total", "waiting", "items"}`` — ``waiting``
+    counts lines whose better edition is not in the library (so the old copy
+    is still shown)."""
+    conn = manuals.connect(readonly=True)
+    if conn is None:
+        return {"total": 0, "waiting": 0, "items": []}
+    try:
+        total = int(conn.execute("SELECT count(*) FROM replaced WHERE live = 1").fetchone()[0])
+        waiting = int(conn.execute("SELECT count(*) FROM replaced WHERE live = 0").fetchone()[0])
+        where, values = "live = 1", []
+        for word in _words(query):
+            where += " AND (key LIKE ? ESCAPE '\\' OR by_key LIKE ? ESCAPE '\\' OR why LIKE ? ESCAPE '\\')"
+            values += [f"%{_like(word)}%"] * 3
+        rows = conn.execute(f"SELECT * FROM replaced WHERE {where} ORDER BY book, key LIMIT ? OFFSET ?",
+                            values + [max(1, min(int(limit), 500)), max(0, int(offset))]).fetchall()
+        items = [{"copy": _edition(conn, row["book"], row["key"]), "edition": _edition(conn, row["by_book"], row["by_key"]),
+                  "why": row["why"]} for row in rows]
+        return {"total": total, "waiting": waiting, "items": items}
+    except sqlite3.Error:
+        return {"total": 0, "waiting": 0, "items": []}
+    finally:
+        conn.close()
 
 
 # ── Project Gutenberg's catalogue ──────────────────────────────────────────
@@ -747,6 +935,12 @@ def build(force: bool = False, only: Optional[Iterable[str]] = None,
         summary["filed_by_hand"] = apply_filed_by_hand(conn)
         conn.commit()
         summary["cut"] = apply_cut(conn)
+        try:
+            summary["replaced"] = int(conn.execute("SELECT count(*) FROM replaced WHERE live = 1").fetchone()[0])
+        except sqlite3.Error:
+            summary["replaced"] = 0
+        if summary["replaced"]:
+            say(f"{summary['replaced']:,} copies give way to a better edition of the same thing (replaced.tsv)")
         if summary["cut"]["hidden"]:
             say(f"the cut (popularity {summary['cut']['min_rating']:g} or more): {summary['cut']['kept']:,} kept, "
                 f"{summary['cut']['hidden']:,} left off the shelves")

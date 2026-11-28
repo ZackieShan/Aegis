@@ -162,9 +162,9 @@ def _index(scored):
 
 
 def test_the_nearest_tools_come_back_whatever_the_message_says_unless_a_floor_is_given():
-    index = _index([("bulk_email", 0.62), ("manage_kitchen", 0.25), ("serve_preset", 0.13), ("map_position", 0.09)])
-    assert index.retrieve("thanks", k=8) == ["bulk_email", "manage_kitchen", "serve_preset", "map_position"]
-    assert index.retrieve("thanks", k=8, min_score=0.2) == ["bulk_email", "manage_kitchen"]
+    index = _index([("bulk_email", 0.62), ("manage_boards", 0.25), ("serve_preset", 0.13), ("map_position", 0.09)])
+    assert index.retrieve("thanks", k=8) == ["bulk_email", "manage_boards", "serve_preset", "map_position"]
+    assert index.retrieve("thanks", k=8, min_score=0.2) == ["bulk_email", "manage_boards"]
     assert index.retrieve("thanks", k=8, min_score=0.9) == []
 
 

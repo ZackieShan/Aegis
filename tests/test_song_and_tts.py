@@ -30,8 +30,9 @@ def test_acestep_graph_shape():
     assert (ks["inputs"]["steps"], ks["inputs"]["cfg"]) == (8, 1)  # turbo schedule
     clip = next(n for n in g.values() if n["class_type"] == "DualCLIPLoader")
     assert clip["inputs"]["type"] == "ace"
-    save = next(n for n in g.values() if n["class_type"] == "SaveAudioMP3")
-    assert save["inputs"]["quality"] == "V0"
+    # Lossless out, 6 dB down: the level is set and the MP3 encoded once, afterwards (src/audio_finish)
+    save = next(n for n in g.values() if n["class_type"] == "SaveAudio")
+    assert g[save["inputs"]["audio"][0]]["class_type"] == "AudioAdjustVolume"
 
 
 def test_acestep_seconds_clamped():
@@ -172,7 +173,7 @@ async def test_audio_generate_requires_tags(monkeypatch):
     with pytest.raises(HTTPException) as e:
         await call(_Req({"lyrics": "words but no style"}))
     assert e.value.status_code == 400
-    assert "tags" in str(e.value.detail)
+    assert "song" in str(e.value.detail)
 
 
 @pytest.mark.asyncio
@@ -198,6 +199,8 @@ def test_kokoro_voice_catalog(monkeypatch):
     # _with_cloned otherwise reads the real VOICES_DIR + endpoint table,
     # making this test depend on developer-machine state.
     monkeypatch.setattr(ts, "cloned_voice_catalog", lambda: [])
+    # With the built-in engine installed (without it they are not offered: tests/test_tts_voice_list_honest.py).
+    monkeypatch.setattr(svc, "_get_kokoro", lambda: type("Kokoro", (), {"available": True})(), raising=False)
     assert svc.list_voices("local") == ts.KOKORO_VOICES
     assert svc.list_voices("endpoint:abc")[0]["id"] == "alloy"
     assert svc.list_voices("browser") == []

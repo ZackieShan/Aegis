@@ -60,7 +60,7 @@ def test_built_in_roles_and_what_each_lets_the_assistant_do(accounts):
     # What tells a member from the household role is what the assistant may do for them, not the screen.
     assert roles["member"]["privileges"]["can_use_documents"] is True and roles["household"]["privileges"]["can_use_documents"] is False
     assert access.granted_tools("household") == {"manage_lists", "manage_reminders", "manage_trackers", "manage_boards",
-                                                 "manage_notes", "manage_kitchen", "manage_memory", "manage_calendar"}
+                                                 "manage_notes", "manage_memory", "manage_calendar"}
     assert access.granted_tools("guest") == set() and roles["guest"]["privileges"]["can_use_agent"] is False
     assert access.get_role("no-such-role") == roles["member"]                       # unknown falls back, safely
     # Nothing that reaches the server is in any grantable group.
@@ -193,7 +193,7 @@ def test_tool_policy_follows_the_role(accounts, monkeypatch):
 
     monkeypatch.setattr(tool_security, "owner_is_admin_or_single_user", lambda owner: owner == "zed")
     monkeypatch.setattr(auth_mod, "AuthManager", lambda *a, **k: manager)
-    home = {"manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_notes", "manage_kitchen"}
+    home = {"manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_notes"}
     server = {"bash", "python", "read_file", "write_file", "manage_hosts", "manage_apps", "manage_projects",
               "delegate_agent", "manage_settings", "manage_endpoints", "send_email", "manage_tasks", "vault_get"}
 

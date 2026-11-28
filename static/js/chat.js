@@ -1535,7 +1535,6 @@ import { wireArrowUpRecall, getLastUserMessageFromChatHistory } from './composer
       const _toolLabels = {
         'web_search': 'Searching',
         'library_search': 'Searching the library',
-        'manage_kitchen': 'Setting out the recipe',
         'manage_projects': 'Project',
         'manage_apps': 'Hosting',
         'manage_hosts': 'Remote machine',

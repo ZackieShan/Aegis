@@ -16,8 +16,7 @@ Nothing here is required: without a library Aegis behaves exactly as before.
 | Agent mode | A `library_search` tool. The assistant uses it for settled knowledge and how-to questions, with or without internet, and cites the article or the manual page. Offered whenever a message is a question or would get web search. |
 | `/lib <words>` | Quick lookup: a list of matching articles and manual pages with links. `/lib` alone shows what is installed. Aliases: `/kiwix`, `/lookup`, `/ref`, `/offline`. |
 | The **camera button** on the message box, or `/identify [what you know]` | Take or choose a photo; the answer names the most likely match, what to check in hand, lookalikes (dangerous ones flagged) and what the library says about edibility or hazards, with reference photos. Text in a photo is transcribed. Aliases: `/id`, `/whatis`, `/ocr`. |
-| **Reader** (`/read`) | Anything in the library opened for reading on Aegis's own page: your place kept, highlights, notes, and *Remember* to hand a passage to Aegis's memory. Links to the library in a chat open here. See [Reader and Kitchen](reader.md). |
-| **Kitchen** (`/kitchen`) | A recipe from the library (or pasted, or from the web) set out for cooking, old measures translated. |
+| **Reader** (`/read`) | Anything in the library opened for reading on Aegis's own page: your place kept, highlights, notes, and *Remember* to hand a passage to Aegis's memory. Links to the library in a chat open here. See [Reader](reader.md). |
 | Browser | The whole library is also browsable at `kiwix_public_url` (Kiwix's own viewer) — the place for collections whose front page is a menu drawn by script. |
 
 The library has two halves:
@@ -113,8 +112,8 @@ For reading rather than looking things up — about 55 GB more:
   business, workforce trades, K-12) and `wikiversity_en_all`.
 - Cooking: `publicdomainrecipes.com_en_all`, `based.cooking_en_all`,
   `foss.cooking_en_all`, `grimgrains_en_all`, and the cookbooks in
-  `gutenberg_en_lcc-t` — which the [Kitchen](reader.md#kitchen) turns into
-  recipes you can follow.
+  `gutenberg_en_lcc-t`. (Cooking *from* them is the Kitchen app's job — a
+  separate program; see [where the Kitchen went](reader.md#where-the-kitchen-went).)
 
 Everything Kiwix publishes is free to download and keep
 (<https://library.kiwix.org>). Other lawful sources of whole books, to add as

@@ -14,6 +14,8 @@ MAX_NAME_LEN = 100
 DEFAULT_SCOPES = "chat"
 ALLOWED_SCOPES = {
     "chat",
+    "reference:read",      # the map / tide / fishing-times look-ups (/api/geo/*): nothing personal, read-only
+    "web:search",          # a plain web search (/api/web-search) for another app in the house; counts against the search limit
     "todos:read",
     "todos:write",
     "documents:read",
@@ -30,6 +32,8 @@ ALLOWED_SCOPES = {
 }
 TOKEN_PROFILES = {
     "chat": ["chat"],
+    "reference": ["reference:read"],
+    "web_search": ["web:search"],
     "codex_todos": ["todos:read", "todos:write"],
     "codex_documents": ["documents:read", "documents:write"],
     "codex_email_drafts": ["email:read", "email:draft", "documents:read", "documents:write"],

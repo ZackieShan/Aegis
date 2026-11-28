@@ -44,8 +44,8 @@ CAPS: Dict[str, int] = {
 
 # Tools that look a fact up in the place that keeps it. A question one of them fits, answered with no tool
 # at all, was answered from memory.
-FACT_TOOLS = ("medicine_info", "paper_search", "find_places", "news_search", "ask_wolfram", "weather", "date_math",
-              "convert_units", "sun_moon", "map_position")
+FACT_TOOLS = ("medicine_info", "paper_search", "find_places", "news_search", "ask_wolfram", "court_records", "gov_data", "food_facts", "recall_check", "weather", "date_math",
+              "convert_units", "sun_moon", "map_position", "map_lookup", "outdoor_times", "omnidex")
 
 _CORRECTION = re.compile(
     r"^\W*(?:no\b|nope\b|wrong\b|incorrect\b|that(?:'s| is| was)? (?:wrong|not|incorrect)|not what i|i (?:said|asked|meant)|"

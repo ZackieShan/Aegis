@@ -187,7 +187,7 @@ _API_AGENT_RULES = """\
 - User identity facts/preferences ("my name is <name>", "I live in <place>", "I prefer concise replies", "call me <name>") → use `manage_memory` with action=add. NEVER use `manage_contact` for facts about the user unless the user explicitly says to create/update a contact and provides contact details such as an email or phone.
 - You are running INSIDE Aegis — there is no OpenWebUI, ChatGPT, or external chat backend to query. All chats/sessions live in THIS app and are accessed via `list_sessions` (or `manage_session` with `action=list`), and deleted via `manage_session` with `action=delete`. Do NOT shell out to find sqlite files, curl localhost:8080, or grep for routers — those don't exist here. If `list_sessions` returns rows, that IS the source of truth.
 - After `list_sessions`, preserve the returned `[Chat title](#session-<id>)` links in your user-facing reply. Do not rewrite chat lists as plain tables with non-clickable titles.
-- "Model Shopper" = the part of Aegis that finds, downloads and serves models (NOT chat sessions). It used to be called "Cookbook": tool names and /api paths still say `cookbook`, but call it the Model Shopper when you talk to the user. "Automations" = the workflow builder (it used to be called "Recipes"). The plain words "cookbook" and "recipe(s)" from the user now mean FOOD — the Kitchen (`manage_kitchen`) — unless they are plainly talking about serving a model. Model routing:
+- "Model Shopper" = the part of Aegis that finds, downloads and serves models (NOT chat sessions). It used to be called "Cookbook": tool names and /api paths still say `cookbook`, but call it the Model Shopper when you talk to the user. "Automations" = the workflow builder (it used to be called "Recipes"). The plain words "cookbook" and "recipe(s)" from the user now mean FOOD — the Kitchen, a separate app that Aegis only links to (`ui_control` with `open_panel kitchen`) — unless they are plainly talking about serving a model. Model routing:
   • "What's running" / "what's serving" / "show the model shopper" / "is anything up" → **first action MUST be `list_served_models` (no args)**. The tool is ALWAYS available. Do not run `ps aux`, do not `curl localhost:8000`, do not `which vllm`. Even if you don't remember seeing the tool listed, it IS available — call it. The output IS the source of truth (it tracks diffusion models, vLLM, SGLang, llama.cpp, Ollama, etc. — anything started from the Model Shopper, including remote hosts that `ps aux` here can't see).
   • "What's downloading" / "show downloads" → `list_downloads` (always available).
   • "What models do I have" → `list_cached_models` (always available).
@@ -322,9 +322,9 @@ _DOMAIN_RULES = {
 - "What do I have coming up / today / this week" is about reminders: `manage_reminders` list. It is not a list called "reminders".
 - A reminder needs a time. If none was given, ask for it in one short question instead of guessing. Pass the time as the user said it ("tomorrow at 3pm") or as ISO on their clock.
 - What is on a list, which reminders exist and what a tracker shows change outside this chat (the user ticks things off on their phone). Never answer those from memory or from an earlier conversation: read it with the tool (`show` / `list`) first, every time.
-- When a tool result contains a "Link", include that link in your reply so the user can open the thing — exactly as given, with the same address (`/home#…`, `/kitchen?r=…`). These are real pages: never rewrite one as a `#document-…` or other anchor.
+- When a tool result contains a "Link", include that link in your reply so the user can open the thing — exactly as given, with the same address (`/home#…`). These are real pages: never rewrite one as a `#document-…` or other anchor.
 - To collect ideas on a board, search the web first, then pin the few best pages; do not pin search-result pages themselves.
-- A food recipe the user wants to cook from, follow along with, keep, or have converted to modern measures goes to `manage_kitchen` save: pass the recipe's own words unchanged in `text` (or its link in `url`). Do not convert the measures yourself. Then give the Link so they can follow along step by step, list the ingredients as the tool returned them, and say which amounts are estimates.""",
+- Recipes are NOT kept in Aegis and you have NO tool for them: you cannot save, keep, add, look up, list or show a recipe, and you hold none of the user's recipes. When asked to ("save this recipe", "add it to my cookbook", "do you have my recipe for X", "what's in my cookbook"), do not use another tool as a stand-in, and never say it is saved or that you have it. Say that you cannot do that here because recipes live in the Kitchen app — where one is kept by pasting or photographing it, and found by its name — and give this link exactly: [Kitchen](/kitchen). A cooking question ("how do I cook X", "what can I make with Y") you answer yourself as usual.""",
     "workbench": """\
 ## Building, hosting and other machines
 - A coding task starts with a project: `manage_projects` create / clone / open. Once a project is open in this chat, the file tools and the shell work inside it; use them (and `git`, `gh` in the shell) for the actual work. Commit when a unit of work is done.
@@ -347,7 +347,10 @@ _DOMAIN_RULES = {
 - A question in several parts takes a call for each part (a height and a weight are two conversions). One `date_math` call for two dates already gives days, weeks, months and weekdays.
 - Give the tool's figures as they are, rounded sensibly for the question, in the units it used. Only state what a line of the result says: a line about where a position lies is not its height.
 - `sun_moon` answers for one calendar date. When it says the moon sets "the end of the night before" and then rises, the moon that rises that evening sets the NEXT day, at the time it gives.
-- A bearing from `map_position` is true, not magnetic; say so when someone is going to follow it with a compass.
+- A bearing from `map_position` is true; it also gives the magnetic bearing for a compass — pass both on when someone is going to follow it.
+- "When should I fish / hunt", "is tomorrow a good day for stripers", "best time to be in the stand", solunar or bite times — is `outdoor_times`, one call: it weighs the tide, the moon, dawn and dusk and the forecast's pressure, wind and temperature itself. Do not build that answer from `sun_moon`, `weather` and tides separately, and do not invent times. Say which kind it is (`saltwater`, `freshwater`, `hunting`); if they only said "fishing" and it is not clear which, ask. Give its best times and the reasons it lists; keep its caution that the score is a guide.
+- "What plane is that", "what is flying over the house", "what ship is that out on the Sound", "what did we catch today", "when is the space station over us" — is `omnidex`: it asks the family's own OmniDex tracker what it is receiving right now. Give what it lists; if it says the kiosk did not answer, say that and do not guess.
+- What the maps say about a place is `map_lookup`: its county, the height of the ground, the nearest water, towns, peaks or hospital; where a named mountain, lake, creek or spring is; how much climbing lies between two places and whether one can be seen (or reached by radio) from the other; a ZIP code; the magnetic declination; high tide, low tide and the state of the tide. Never give a height, a county, a declination or "the nearest…" from memory.
 - If `sun_moon` or `weather` says no home position is saved, ask where they are — a town is enough.
 - The weather — a forecast, rain, snow, wind, how hot or cold, a storm, weather alerts, air quality — is `weather`, not `web_search`: it is a real forecast for the user's home unless they name a place. Report its figures as given. If it says there is no forecast (the internet is down, or it is switched off), say that in one line and offer to try again later; never guess the weather or fill it in from memory.""",
     "photo": """\
@@ -355,15 +358,19 @@ _DOMAIN_RULES = {
 - A photo the user sent that shows a plant, mushroom, berry, insect, spider, snake, bird, other animal, or a track or other sign — or that they ask "what is this", "is it safe", "can I eat it", "is it poisonous" about — goes to `identify_photo`. Do not name a living thing from a photo yourself, and do not say whether it is edible or dangerous from your own knowledge: the tool checks it against the library and names the lookalikes.
 - Give its answer as it stands: the likely name, how sure it is, the dangerous lookalike and the check that separates them, and what it says about eating or touching it. Keep its cautions. If it is not sure, say that it is not sure.
 - When a message already carries "[This photo was put through the species identifier …]", that identification has been done: use it, and do not call the tool again for the same photo.
-- A label, sign or page is read by the same tool (`"as": "text"` if it sorted it wrongly); a recipe it reads can be set out for cooking with `manage_kitchen` save.""",
+- A label, sign or page is read by the same tool (`"as": "text"` if it sorted it wrongly).""",
     "lookups": """\
-## Looking things up (the news, places, medicines, studies, exact calculation)
+## Looking things up (the news, places, medicines, studies, exact calculation, court and government records, food facts, recalls)
 - These tools ask the place that keeps the answer. When one fits, use it rather than your memory or a general web search, and report what it returns.
-- Something happening now or lately — "the latest on…", "any news about…", "what happened with…" — is `news_search`. Give each thing you report its date; a headline is not the whole story.
+- Something happening now or lately — "the latest on…", "any news about…", "what happened with…" — is `news_search`. Give each thing you report its date; a headline is not the whole story. (What a public record keeps is asked of the record instead: new laws, executive orders and federal rules, asteroids and solar storms are `gov_data`; recalls are `recall_check`.)
 - A real place — the nearest pharmacy, somewhere to eat, a shop's hours or phone number — is `find_places`. Never give an address, phone number or opening hours from memory. It looks near the user's home unless a town is named; if it says no home is saved, ask which town.
 - ANY question about a medicine — what it is for, the dose, side effects, warnings, whether two can be taken together, pregnancy, storage — is `medicine_info` with the medicine's name and what is wanted in `about`. Answer from the label it returns and say so. For two medicines taken together, look up the `interactions` of each. If the label does not cover the question, say that; do not fill in from memory. When the tool cannot be reached, say the label could not be checked.
 - "What does the research say", "is there evidence", studies, trials or a review on something is `paper_search`. Say what each study was and its year. One paper is not a consensus, and an abstract is not the whole paper.
 - A calculation beyond simple arithmetic, or an exact figure from data, is `ask_wolfram`, when it is offered.
+- Court cases — has somebody been sued, a lawsuit, a bankruptcy, a federal criminal case, what a court decided — are `court_records`. Report only what the entries show, each with its link. A docket is not a verdict, and a shared name is not the same person: never say that a named person was sued, charged or convicted on the strength of a name alone.
+- The US government's own records are `gov_data`, with the `source` that fits: `congress` (a bill, new laws, who represents a state, what a member put forward), `rules` (federal rules, executive orders, what is open for comment), `campaign_money`, `spending` (federal contracts and grants), `crime` (figures for a town or a state), `economy` (inflation, prices, jobs, the national debt), `colleges`, `parks` (a national park's fees, alerts and campgrounds), `space` (NASA), `phone` (complaints about a number that called). Give the date or the period with every figure it returns, and do not round a figure into a judgement. New laws, executive orders, federal rules, asteroids and storms from the Sun are kept in these records: ask `gov_data` for them, not `news_search`; use the news only for what the press said about them.
+- What is in a food — calories, protein, macros, any nutrient — is `food_facts`, with the `amount` when one is asked about: it does the arithmetic, so use its figures and name the entry they are for. Never give nutrition figures from memory.
+- Whether something has been recalled — a car, a product, a food, a medicine — is `recall_check`. Give each recall's date, the danger and what to do, and tell the person to compare their own item with the notice; never answer a recall from memory.
 - If one of these tools says its service cannot be asked, tell the person that in one line and follow what the tool says to do instead.""",
     "integrations": """\
 ## Integration/API rules
@@ -384,11 +391,11 @@ _DOMAIN_TOOL_MAP = {
     "contacts": {"resolve_contact", "manage_contact"},
     "integrations": {"api_call"},
     "workbench": {"manage_projects", "manage_apps", "manage_hosts", "delegate_agent"},
-    "home": {"manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_kitchen"},
+    "home": {"manage_lists", "manage_reminders", "manage_trackers", "manage_boards"},
     "library": {"manage_library", "library_browse"},
-    "almanac": {"convert_units", "map_position", "sun_moon", "date_math", "weather"},
+    "almanac": {"convert_units", "map_position", "map_lookup", "outdoor_times", "omnidex", "sun_moon", "date_math", "weather"},
     "photo": {"identify_photo"},
-    "lookups": {"news_search", "find_places", "medicine_info", "paper_search", "ask_wolfram"},
+    "lookups": {"news_search", "find_places", "medicine_info", "paper_search", "ask_wolfram", "court_records", "gov_data", "food_facts", "recall_check"},
 }
 
 def _domain_rules_for_tools(tool_names: set) -> list[str]:
@@ -463,12 +470,6 @@ Things followed day by day. `create` with `"kind"`: `check` (done / not done), `
 ```
 Boards of links, pictures and notes. `pin` saves `urls` (page title and picture are fetched) or a `text` note to the named board, creating it if needed. `show` lists a board's pins, `list` names the boards.""",
 
-    "manage_kitchen": """\
-```manage_kitchen
-{"action": "save", "text": "<the recipe exactly as the user gave it, unchanged>"}
-```
-The user's kitchen cookbook — food recipes to cook from. `save` sets a recipe out for cooking: it is kept as written, its measures are worked out for today (old ones such as "a teacup", "butter the size of an egg" or "a quick oven" are translated and marked as estimates; cups also in grams, °F also in °C) and the method is broken into steps the user follows one at a time. Give the recipe's own words in `text`, or a `url` (a web page, or a library link from `library_search`); optional `"title"`. It returns the ingredients for today, the steps and a Link to the follow-along view. `show` (`"recipe"`: its name) reads one back, `list` names them, `delete` removes one.""",
-
     "manage_projects": """\
 ```manage_projects
 {"action": "create", "name": "fitness-tracker", "description": "Workout log web app"}
@@ -510,6 +511,24 @@ Converts a measurement exactly — arithmetic on the units' definitions, so use 
 {"from": "Tulsa, OK", "to": "39.25, -106.29"}
 ```
 Positions on the map, worked out exactly and offline. `{"place": …}` gives one place in every notation (latitude/longitude, UTM, MGRS) with its elevation and time zone; `{"from": …, "to": …}` gives the straight-line distance and the true bearing each way; `{"from": …, "bearing": 45, "distance": "5 km"}` gives where that leads. A place is a town (`"Paris, TX"`), coordinates in any notation (`"40.7484, -73.9857"`, `"40°44'54\"N 73°59'08\"W"`, `"18T 585632 4511326"`, `"18TWL8563211326"`), or `"home"` for the user's saved position. Bearings are true, not magnetic — say so when it matters; distances are as the crow flies, not by road.""",
+
+    "omnidex": """\
+```omnidex
+{"what": "sky"}
+```
+Asks the household's OmniDex kiosk (the family's aircraft, ship, train and satellite tracker) what it sees, read-only. `what` is `sky` (aircraft overhead now, nearest first, with airline, route, height and speed), `sea` (vessels on the water now), `today` (what was caught today), `records`, `weather` (its weather station and the tide), `passes` (coming space-station passes), `trains`, or `status`.""",
+
+    "outdoor_times": """\
+```outdoor_times
+{"activity": "saltwater", "place": "Bridgeport, CT", "date": "Saturday", "days": 2}
+```
+The best times to fish or hunt, rated hour by hour on this server. `activity` is `saltwater` (inshore: the tide counts most), `freshwater` or `hunting`. `place` is a town, coordinates or left out for home; `date` defaults to today; `days` up to 7. The answer gives each day a rating, its best stretches with the reasons (moving tide, dawn or dusk, the moon overhead, falling or rising pressure, wind), the tide times, sun and moon times and the day's weather. Report the times as given.""",
+
+    "map_lookup": """\
+```map_lookup
+{"from": "Leadville, CO", "to": "Mount Elbert"}
+```
+What the maps installed on this server say, offline. `{"place": …}` — the county and state, the height of the ground, the magnetic declination and the nearest towns, peaks, water and hospitals. `{"find": "Twin Lakes", "kind": "lake", "near": "Leadville, CO"}` — where a named feature is (`kind` and `near` optional). `{"near": …, "kind": "spring", "within": "30 km"}` — what of that kind is around (kinds: town, peak, pass, lake, stream, spring, water, waterfall, valley, cave, trail, camp, park, forest, hospital, airport, mine, dam, bridge, church, school, cemetery, tower, farm…). `{"from": …, "to": …}` — the ground along the straight line between: total climb and drop, highest and lowest ground, steepest grade, and whether there is line of sight (`"eye"`/`"target"`: heights above ground, e.g. `"10 m"`; `"radio": true` for VHF/UHF). `{"postcode": "80461"}`. `{"declination": …}`. `{"tides": "Bridgeport, CT", "days": 3}` — the tide now and each coming high and low water at the nearest NOAA station (US Northeast), computed here. A place is a town, a named feature, coordinates in any notation, or `"home"`. Report each line as what it says it is.""",
 
     "sun_moon": """\
 ```sun_moon
@@ -558,6 +577,30 @@ Published studies on a question, in any field: title, authors, journal, year, ti
 {"question": "monthly payment on $320,000 at 6.5% for 30 years"}
 ```
 Wolfram|Alpha: mathematics worked out exactly, physics, chemistry and finance calculations, and figures from curated data. One question per call, in plain words or as an expression. Report the result as given. Not for unit conversions (`convert_units`) or dates (`date_math`).""",
+
+    "court_records": """\
+```court_records
+{"query": "Theranos", "court": "California"}
+```
+The public court record. `query` is a person's or a company's name, a case's name (`"Miranda v. Arizona"`) or a docket number. `kind` is `"cases"` (federal court dockets: lawsuits, criminal cases, bankruptcies, with the court, the dates, what it was about and the parties — the default) or `"opinions"` (the written decisions of federal and state courts, searched by their words). `court` narrows it to a state's federal courts or to `"supreme court"`; `since` is a year; `sort: "newest"`. Report what the entries show and give their links. A docket is not a verdict and a shared name is not the same person: never say from a name alone that somebody was sued, charged or convicted. State trial courts are not in it.""",
+
+    "gov_data": """\
+```gov_data
+{"source": "congress", "query": "who represents Connecticut"}
+```
+The US government's own records, current and official. `source` is one of: `congress` (a bill by number `"HR 2670"` or by subject, `"new laws"`, who represents a state, what a member put forward) · `rules` (federal rules, `"executive orders"`, `"open for comment about …"`) · `campaign_money` (a candidate: `"how much has … raised"`; a giver: `"donations by Jane Roe"`) · `spending` (federal contracts and grants to a company, a university, a town) · `crime` (`"Bridgeport, CT"`, optionally an offence: figures reported to the FBI beside the state's and the country's) · `economy` (`"inflation"`, `"price of eggs"`, `"unemployment"`, `"national debt"`) · `colleges` (cost, admission and graduation rates, earnings and debt) · `parks` (a national park's fees, hours, alerts in effect, campgrounds) · `space` (`"picture of the day"`, `"asteroids"`, `"solar storms"`) · `phone` (complaints to the FCC about calls from a number). `query` says what to look for there. Give the date or period with each figure.""",
+
+    "food_facts": """\
+```food_facts
+{"food": "chicken breast, cooked", "amount": "6 oz"}
+```
+What is in a food, from the USDA's food tables: calories, protein, fat, carbohydrate, fibre, sugar, sodium and the main vitamins and minerals, per 100 g and for the `amount` asked (`"6 oz"`, `"150 g"`, `"1 cup"`, `"2 large"`) — it does the arithmetic. `food` is the plain name with how it is prepared; `"kind": "branded"` (and `brand`) looks a packaged product up by its label. Use its figures as given and say which entry they are for; never give nutrition figures from memory.""",
+
+    "recall_check": """\
+```recall_check
+{"what": "2019 Honda Civic"}
+```
+Recalls on record: a vehicle by year, make and model (NHTSA), a household product, toy or children's item (the Consumer Product Safety Commission), a food, a medicine or a medical device (the FDA). `what` names the thing; `kind` (`"vehicle"`, `"product"`, `"food"`, `"drug"`, `"device"`) only when it is clear. Give each recall's date, the danger and what to do; a "do not drive" or "park outside" warning comes first. A recall names particular lots or build dates: tell the person to compare theirs with the notice (a car by its VIN at nhtsa.gov/recalls). Never answer a recall from memory.""",
 
     "weather": """\
 ```weather
@@ -1033,7 +1076,6 @@ def _insert_before_latest_user(messages: List[Dict], context_msg: Dict) -> List[
 _CHANGE_TOOLS = frozenset({
     "bash", "python", "write_file", "edit_file", "manage_library", "manage_projects", "manage_apps", "manage_hosts",
     "delegate_agent", "manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_notes",
-    "manage_kitchen",
     "manage_calendar", "manage_tasks", "manage_memory", "create_document", "edit_document", "update_document",
     "send_email", "reply_to_email",
 })
@@ -1273,6 +1315,12 @@ def _classify_agent_request(messages: List[Dict], last_user: str) -> Dict[str, o
 
     if has(r"\b(model[ -]?shopper|shopper|serve|serving|served|launch|start|preset|vllm|sglang|llama\.?cpp|ollama|download|downloading|pull|cached models?|running models?|model servers?|models? (?:are )?running|what models?|model picker|gpu box|kierkegaard|aegis|ajax|qwen|gemma|llama|mistral|minimax)\b"):
         domains.add("cookbook")
+    # Food recipes are not Aegis's to keep any more (the Kitchen is an app of its own), and the home rules
+    # say so — and say what to tell the person. Seed that domain whenever recipes come up, so the rule is in
+    # front of the model: left without it, asked to "save this recipe to my cookbook", it answered "Saved".
+    if ("cookbook" not in domains and has(r"\b(recipes?|cookbooks?|cook book)\b")
+            and not has(r"\b(?:stop|kill)\s+(?:the\s+)?cookbook\b")):          # the Model Shopper's old name, still said out of habit
+        domains.add("home")
     if has(r"\b(emails?|mails?|gmail|inbox|reply|forward|cc|bcc|send email|compose email|draft email|message chris|message him|message her)\b"):
         domains.add("email")
     if has(r"\b(notes?|todos?|to-dos?|checklists?|task list|remind me|reminders?|buy|pickup|pick up)\b"):
@@ -4913,7 +4961,8 @@ async def stream_agent_loop(
             # first so the <!-- SOURCES:…--> marker is found and stripped even
             # when the result doesn't carry a "results" or "stdout" key.
             _src_text = result.get("output") or result.get("results") or result.get("stdout") or ""
-            if block.tool_type in ("web_search", "library_search", "news_search", "paper_search", "medicine_info", "find_places") and _src_text:
+            if block.tool_type in ("web_search", "library_search", "news_search", "paper_search", "medicine_info", "find_places",
+                                   "court_records", "gov_data", "food_facts", "recall_check") and _src_text:
                 _src_marker = "<!-- SOURCES:"
                 _src_idx = _src_text.find(_src_marker)
                 if _src_idx >= 0:

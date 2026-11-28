@@ -10,8 +10,8 @@ Built-in roles
     admin      everything, including the server itself (not editable): the
                full app — the workshop — and the family screen, switched
                between at will
-    member     the family screen and its pages (Kitchen, Reader, Translate,
-               Almanac, their memory), with everything the assistant can do
+    member     the family screen and its pages (Reader, Translate, Almanac,
+               their memory), with everything the assistant can do
                for a person; no access to the server
     household  the family screen with the everyday abilities: chat, lists,
                reminders, trackers, boards
@@ -44,9 +44,9 @@ logger = logging.getLogger(__name__)
 # people's data is never grantable: it stays with administrators.
 TOOL_GROUPS: Dict[str, Dict[str, Any]] = {
     "home": {
-        "label": "Lists, reminders, trackers, boards and recipes",
-        "description": "Keep lists, set reminders, log trackers, pin things to boards and set recipes out for cooking when asked.",
-        "tools": ["manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_notes", "manage_kitchen"],
+        "label": "Lists, reminders, trackers and boards",
+        "description": "Keep lists, set reminders, log trackers and pin things to boards when asked.",
+        "tools": ["manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_notes"],
     },
     "memory": {
         "label": "Remember on request",

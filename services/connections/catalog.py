@@ -59,6 +59,7 @@ GROUPS: Tuple[Tuple[str, str], ...] = (
     ("search", "Searching the web"),
     ("research", "Looking things up"),
     ("answers", "Exact answers"),
+    ("records", "Public records"),
 )
 
 _KEY = "api_key"
@@ -139,6 +140,30 @@ SERVICES: Tuple[Service, ...] = (
         sends="The question asked.",
         tools=("ask_wolfram",),
         metered=True, free_per_month=2000,
+    ),
+    Service(
+        id="datagov", name="US government data", group="records",
+        does="Asks the federal government's own records: Congress (a bill and where it stands, new laws, who represents a state), new rules and executive "
+             "orders, campaign money, federal contracts and grants, crime figures, inflation and jobs, colleges, national parks, NASA — and the USDA's "
+             "table of what is in a food, and recalls of food, medicines, products and cars. One key from api.data.gov opens all of them.",
+        fields=(Field(_KEY, "api.data.gov key", optional=True, env=("DATA_GOV_API_KEY", "API_DATA_GOV_KEY")),),
+        needs_key=False,
+        key_adds="Without a key the house shares the government's public test key with everybody on the same network address: about 30 look-ups an "
+                 "hour and 50 a day. A free key of its own gives about 1,000 an hour.",
+        signup="https://api.data.gov/signup/",
+        cost="Free.",
+        sends="The words of the question — a bill, a name, a town, a food, a product, a telephone number — to the government service that keeps that record.",
+        tools=("gov_data", "food_facts", "recall_check", "court_records"),
+    ),
+    Service(
+        id="courts", name="Court records", group="records",
+        does="Finds federal court cases by a party's name, a case's name or a docket number — also the ones that never came to a written opinion, such as "
+             "bankruptcies — and searches the written opinions of federal and state courts. From CourtListener, the Free Law Project's free collection.",
+        fields=(Field(_KEY, "CourtListener API token", env=("COURTLISTENER_API_TOKEN", "COURTLISTENER_TOKEN")),),
+        signup="https://www.courtlistener.com/help/api/rest/",
+        cost="Free: five questions a minute.",
+        sends="The name or the words searched for, to CourtListener.",
+        tools=("court_records",),
     ),
 )
 

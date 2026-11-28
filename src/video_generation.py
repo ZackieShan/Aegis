@@ -512,6 +512,7 @@ def finish_job_bytes(job: Dict[str, Any], raw: bytes, ext: str) -> None:
             id=image_id,
             filename=filename,
             prompt=job.get("prompt"),
+            caption=job.get("caption") or "",
             model=job.get("model"),
             size=size,
             quality=quality,

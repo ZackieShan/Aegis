@@ -47,24 +47,6 @@ class ReaderMark(Base):
     created_at = Column(DateTime, default=utcnow_naive, nullable=False, index=True)
 
 
-class KitchenRecipe(Base):
-    """A recipe set out for cooking from: the original words, the ingredients
-    with today's measures, and the steps one at a time."""
-    __tablename__ = "kitchen_recipes"
-
-    id = Column(String, primary_key=True, index=True)
-    owner = Column(String, nullable=True, index=True)
-    title = Column(String, nullable=False)
-    source_title = Column(String, default="")
-    source_url = Column(String, default="")
-    year = Column(String, default="")
-    original = Column(Text, default="")            # the text it was made from, untouched
-    data = Column(Text, default="{}")              # JSON: ingredients, steps, notes, yield
-    favourite = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=utcnow_naive, nullable=False, index=True)
-    updated_at = Column(DateTime, default=utcnow_naive, nullable=False)
-
-
 def epoch(moment) -> "float | None":
     """A stored time as seconds since 1970. Times are kept as UTC without a
     zone; read as local time they would land hours off (and "today" would
@@ -77,7 +59,7 @@ def epoch(moment) -> "float | None":
 
 def ensure_tables() -> None:
     try:
-        Base.metadata.create_all(bind=engine, tables=[ReaderItem.__table__, ReaderMark.__table__, KitchenRecipe.__table__])
+        Base.metadata.create_all(bind=engine, tables=[ReaderItem.__table__, ReaderMark.__table__])
     except Exception:  # pragma: no cover - a read-only or stubbed database
         pass
 

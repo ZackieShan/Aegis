@@ -521,6 +521,18 @@ def collection_key(book_id: str) -> str:
     return _DATED.sub("", str(book_id or ""))
 
 
+def browse_only(book_id: str) -> bool:
+    """A collection the owner keeps for the library's own reader but does not
+    want searched as articles, because the same texts are searched another
+    way (the Field Manual Vault as a Kiwix file next to its e-books in the
+    page index): ``shelves.json`` → ``browse_only``, a list of collection ids
+    with or without their edition."""
+    listed = custom().get("browse_only")
+    if not isinstance(listed, list) or not listed:
+        return False
+    return bool({str(book_id or ""), collection_key(book_id)} & {str(name) for name in listed})
+
+
 def is_gutenberg(book_id: str) -> bool:
     return str(book_id or "").lower().startswith("gutenberg_")
 

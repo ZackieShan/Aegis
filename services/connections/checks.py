@@ -61,6 +61,25 @@ def _wolfram() -> str:
     return "Wolfram|Alpha answered."
 
 
+def _datagov() -> str:
+    from services.lookups import _gov
+    from services.lookups.gov import congress
+    _gov.forget()                                            # a real request, not one answered from memory
+    if not congress.laws(congress.current(), 1):
+        raise Problem("Congress.gov answered, but with nothing.", "nothing")
+    return ("The government's data services answered with your key: about 1,000 look-ups an hour." if _gov.own_key() else
+            "The government's data services answered on the shared public key: about 30 look-ups an hour for everybody on this "
+            "network address. A free key of the house's own lifts that.")
+
+
+def _courts() -> str:
+    from services.lookups import courts
+    found, _ = courts.opinions("Marbury v. Madison", count=1)
+    if not found:
+        raise Problem("CourtListener answered, but with nothing.", "nothing")
+    return "CourtListener answered. Court cases and opinions are ready (a free account may ask five questions a minute)."
+
+
 CHECKS: Dict[str, Callable[[], str]] = {
     "brave": _brave,
     "tavily": _provider("tavily", "Tavily"),
@@ -69,6 +88,8 @@ CHECKS: Dict[str, Callable[[], str]] = {
     "medicines": _medicines,
     "papers": _papers,
     "wolfram": _wolfram,
+    "datagov": _datagov,
+    "courts": _courts,
 }
 
 

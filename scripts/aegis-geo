@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""aegis-geo — the map data on this machine, from the command line (the same code the assistant uses).
+
+    aegis-geo status                               # where the data is kept and which sets are installed
+    aegis-geo here "Leadville, CO"                 # county, height, declination, what is around
+    aegis-geo find "Twin Lakes" --kind lake --near "Leadville, CO"
+    aegis-geo near "39.118, -106.445" --kind water --km 15
+    aegis-geo height "Mount Elbert"
+    aegis-geo between "Leadville, CO" "Mount Elbert" --eye 10 --radio
+    aegis-geo declination "Anchorage, AK"
+    aegis-geo postcode 80461
+    aegis-geo tides "Bridgeport" --days 3          # the tide now and each high and low water (US Northeast, worked out offline)
+    aegis-geo build names                          # read the GeoNames files into the lookup (minutes for the whole world)
+    aegis-geo build relief FILE.nc                 # make the world relief grid from NOAA's ETOPO file (needs: uv run --with h5py)
+
+Add --json for the full figures as JSON: that is the way in for other programs on this machine.
+A place is a town, a named feature, coordinates in any notation (lat/long, UTM, MGRS). No model, no network.
+The data folder is the setting geo_dir, else $AEGIS_GEO_DIR, else /data/geodata. Getting the data:
+scripts/geo/fetch-geodata.sh. Full notes: docs/geo.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+logging.disable(logging.CRITICAL)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="aegis-geo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["status", "root", "here", "find", "near", "height", "between", "declination", "postcode", "tides", "build"])
+    parser.add_argument("words", nargs="*")
+    parser.add_argument("--kind", default="")
+    parser.add_argument("--near", default="")
+    parser.add_argument("--km", type=float, default=25.0)
+    parser.add_argument("--eye", type=float, default=1.7)
+    parser.add_argument("--target", type=float, default=1.7)
+    parser.add_argument("--radio", action="store_true")
+    parser.add_argument("--limit", type=int, default=8)
+    parser.add_argument("--days", type=float, default=2.0)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+
+    from services.geo import elevation, here, magnetic, names, store
+    from src.agent_tools.geo_tools import MapLookupTool, _spot
+
+    def out(found) -> int:
+        print(json.dumps(found, indent=1, default=str))
+        return 0
+
+    def ask(body: dict) -> int:
+        found = asyncio.run(MapLookupTool().execute(json.dumps({key: value for key, value in body.items() if value not in (None, "", False)}), {"owner": None}))
+        print(found.get("output") or found.get("error") or "")
+        return int(found.get("exit_code") or 0)
+
+    def need(count: int, usage: str) -> None:
+        if len(args.words) < count:
+            parser.error(usage)
+
+    try:
+        if args.command == "root":
+            print(store.root())
+            return 0
+        if args.command == "status":
+            found = store.status()
+            if args.json:
+                return out(found)
+            print(f"Map data folder: {found['folder']}" + ("" if found["present"] else "  (not there)"))
+            print("  magnetic model        built in")
+            print(f"  tide stations         {found['tide_stations']:,} (NOAA harmonic constants; {'installed' if found['tide_stations'] else 'not installed'})")
+            for one in found["sets"]:
+                state = f"installed ({one['count']:,})" if one["installed"] else f"not installed (~{one['download_gb']} GB)"
+                print(f"  {one['name']:<15} {state:<28} {one['gives']}")
+            return 0
+        if args.command == "build":
+            need(1, "build names | build relief FILE.nc")
+            if args.words[0] == "names":
+                found = names.build(progress=lambda done: print(f"\r{done:,} features", end="", file=sys.stderr))
+                print(file=sys.stderr)
+                return out(found)
+            if args.words[0] == "relief":
+                need(2, "build relief FILE.nc")
+                from pathlib import Path
+                return out(elevation.build_world(Path(args.words[1])))
+            parser.error("build names | build relief FILE.nc")
+        if args.command == "postcode":
+            need(1, "postcode CODE [COUNTRY]")
+            return out(names.postcode(args.words[0], " ".join(args.words[1:]))) if args.json else ask({"postcode": args.words[0], "country": " ".join(args.words[1:])})
+        if args.command == "find":
+            need(1, "find NAME [--kind K] [--near PLACE]")
+            if args.json:
+                origin = _spot(args.near, None) if args.near else None
+                return out(names.find(" ".join(args.words), kind=args.kind, near=origin[:2] if origin else None, limit=args.limit))
+            return ask({"find": " ".join(args.words), "kind": args.kind, "near": args.near})
+        if args.command == "between":
+            need(2, 'between "FROM" "TO"')
+            if args.json:
+                a = _spot(args.words[0], None)
+                b = _spot(args.words[1], None, close_to=a[:2])
+                return out({"profile": elevation.profile(a[:2], b[:2]), "sight": elevation.sight(a[:2], b[:2], args.eye, args.target, bend=0.25 if args.radio else 0.13)})
+            return ask({"from": args.words[0], "to": args.words[1], "eye": f"{args.eye} m", "target": f"{args.target} m", "radio": args.radio})
+        need(1, f'{args.command} "PLACE"')
+        place = " ".join(args.words)
+        if args.command == "tides":
+            if not args.json:
+                return ask({"tides": place, "days": args.days})
+            from datetime import datetime, timezone
+            from services.geo import tides
+            station = tides.find(place)
+            if station is None:
+                lat, lon, _label = _spot(place, None)
+                close = tides.nearest(lat, lon, limit=1)
+                if not close:
+                    raise ValueError("no tide station within 150 km is installed")
+                station = tides.stations()[close[0]["id"]]
+            moment = datetime.now(timezone.utc)
+            return out({**tides.now(station, moment), "turns": tides.highs_and_lows(station, moment, days=args.days), "datum": "MLLW", "units": "metres", "times": "UTC"})
+        if not args.json:
+            return ask({"here": {"place": place}, "near": {"near": place, "kind": args.kind, "within": f"{args.km} km"}, "declination": {"declination": place},
+                        "height": {"place": place}}[args.command])
+        lat, lon, label = _spot(place, None)
+        if args.command == "here":
+            return out({"label": label, **here.describe(lat, lon)})
+        if args.command == "near":
+            return out(names.nearby(lat, lon, args.kind, within_km=args.km, limit=args.limit))
+        if args.command == "height":
+            metres, source = elevation.height(lat, lon)
+            return out({"label": label, "lat": lat, "lon": lon, "metres": metres, "source": source})
+        return out({"label": label, "lat": lat, "lon": lon, **magnetic.field(lat, lon)})
+    except ValueError as problem:
+        print(f"aegis-geo: {problem}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

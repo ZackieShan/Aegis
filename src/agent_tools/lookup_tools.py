@@ -5,6 +5,11 @@
 ``medicine_info``  a medicine's official US label, a section at a time
 ``paper_search``   published studies on a question
 ``ask_wolfram``    exact maths and curated facts from Wolfram|Alpha
+``court_records``  federal court cases by party or case name, and the written opinions of the courts
+``gov_data``       the US government's own records: Congress, rules, campaign money, spending, crime,
+                   the economy, colleges, national parks, NASA, complaints about a telephone number
+``food_facts``     what is in a food, from the USDA's tables, for the amount asked
+``recall_check``   recalls of vehicles, products, food, medicines and medical devices
 
 Each asks an outside service that an administrator connected (or that needs no key) in Settings →
 Integrations; the work is in ``services/lookups``. The keys belong to the house, so every account's
@@ -26,8 +31,8 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT = 40.0
 # The tools here whose answers carry a list of sources for the screen (see agent_loop).
-SOURCE_TOOLS = ("news_search", "paper_search", "medicine_info", "find_places")
-LOOKUP_TOOLS = ("news_search", "find_places", "medicine_info", "paper_search", "ask_wolfram")
+SOURCE_TOOLS = ("news_search", "paper_search", "medicine_info", "find_places", "court_records", "gov_data", "food_facts", "recall_check")
+LOOKUP_TOOLS = ("news_search", "find_places", "medicine_info", "paper_search", "ask_wolfram", "court_records", "gov_data", "food_facts", "recall_check")
 
 # What the assistant must do when the tool could not answer, by tool.
 _INSTEAD = {
@@ -37,6 +42,12 @@ _INSTEAD = {
                      "from memory and not checked against the label.",
     "paper_search": "You may try web_search for studies instead; do not cite papers from memory as if they had been looked up.",
     "ask_wolfram": "Work it out step by step yourself and say that it was not checked by Wolfram|Alpha.",
+    "court_records": "Say the court records could not be checked just now; do not state from memory that anybody was sued, charged or convicted.",
+    "gov_data": "Say the government's record could not be checked just now. You may try web_search for it; anything you give from memory "
+                "must be marked as from memory and possibly out of date.",
+    "food_facts": "Say the USDA's food table could not be checked; any figure you give from memory must be marked as approximate and from memory.",
+    "recall_check": "Say the recall registers could not be checked just now, and that nhtsa.gov/recalls (vehicles), cpsc.gov/recalls (products) "
+                    "and fda.gov/recalls (food and medicines) are where to look. Do not answer about a recall from memory.",
 }
 
 
@@ -112,6 +123,34 @@ class AskWolframTool:
         return await _run("ask_wolfram", lambda: wolfram.answer(args))
 
 
+class CourtRecordsTool:
+    async def execute(self, content: str, ctx: dict) -> dict:
+        from services.lookups import courts
+        args = _args(content)
+        return await _run("court_records", lambda: courts.answer(args))
+
+
+class GovDataTool:
+    async def execute(self, content: str, ctx: dict) -> dict:
+        from services.lookups import gov
+        args = _args(content)
+        return await _run("gov_data", lambda: gov.answer(args))
+
+
+class FoodFactsTool:
+    async def execute(self, content: str, ctx: dict) -> dict:
+        from services.lookups import foods
+        args = _args(content)
+        return await _run("food_facts", lambda: foods.answer(args))
+
+
+class RecallCheckTool:
+    async def execute(self, content: str, ctx: dict) -> dict:
+        from services.lookups import recalls
+        args = _args(content)
+        return await _run("recall_check", lambda: recalls.answer(args))
+
+
 def unavailable() -> Set[str]:
     """The tools here that cannot work on this server as it is set up, so that they are not offered.
 
@@ -132,6 +171,10 @@ def unavailable() -> Set[str]:
             off.add("paper_search")
         if not connections.ready("wolfram"):
             off.add("ask_wolfram")
+        if not connections.ready("datagov"):                  # it works without a key; only an administrator's switch turns it off
+            off.update(("gov_data", "food_facts", "recall_check"))
+            if not connections.ready("courts"):
+                off.add("court_records")
         return off
     except Exception:
         logger.debug("could not tell which look-ups are set up", exc_info=True)
@@ -166,8 +209,41 @@ _PLACES = re.compile(
     r"hardware store|grocery store|gas station|petrol station|locksmith|takeout|take-?away)\b", re.I)
 _WOLFRAM = re.compile(
     r"\b(?:wolfram|integrate|integral of|derivative of|differentiate|solve (?:for|the equation)|(?:monthly|mortgage|loan) payment|"
-    r"compound interest|amortization|molar mass|half-life of|how many calories|calories in|grams of protein in)\b", re.I)
-_INTENTS = (("medicine_info", _MEDICINE), ("paper_search", _PAPERS), ("find_places", _PLACES), ("ask_wolfram", _WOLFRAM))
+    r"compound interest|amortization|molar mass|half-life of)\b", re.I)
+_COURTS = re.compile(
+    r"\b(?:court (?:cases?|records?|dockets?|filings?|opinions?|rulings?|decisions?)|lawsuits?|(?:been|being|was|were|is|got|get) sued|suing|"
+    r"(?:filed|file|filing|declared?) (?:for )?bankruptcy|bankruptc(?:y|ies) (?:filings?|cases?|records?)|(?:been|was|were) indicted|indictments?|"
+    r"docket (?:number|no\.?)|case law|criminal (?:record|case|charges) (?:in|at) federal|federal (?:court|charges|case|lawsuit)s?|"
+    r"what did the (?:supreme )?court (?:rule|decide|hold|say)|(?:supreme court|appeals court|circuit court) (?:case|ruling|decision|opinion)s?)\b", re.I)
+_GOV = re.compile(
+    r"\b(?:(?:my|our|which|who are|who is|who's) (?:the |my |our )?(?:senators?|representatives?|congress(?:wo)?man)|who represents|"
+    r"(?:senators?|representatives?) (?:for|of|from) [a-z]|h\.?\s?r\.?\s?\d{1,5}|(?:bill|bills|legislation) (?:in|before|from|passed by) congress|"
+    r"(?:did|has|have|will) congress (?:pass|passed|vote)|became law|signed into law|new (?:federal )?laws?|what (?:has|did) (?:senator|rep\.?|representative|congress(?:wo)?man) |"
+    r"executive orders?|federal register|proposed rules?|final rule|open for (?:public )?comments?|comment period|new federal (?:rules?|regulations?)|"
+    r"campaign (?:finance|money|contributions?|donations?|funds?|cash)|fund-?rais(?:ed|ing)|war chest|(?:political|campaign) (?:donations?|donors?|contributions?|giving)|"
+    r"super ?pacs?|who (?:funds|is funding|donated to|donates to|bankrolls)|how much (?:has|did|have) .{2,40}? rais(?:ed|e)\b|"
+    r"federal (?:contracts?|grants?|spending|awards?)|government contracts?|defen[cs]e contracts?|"
+    r"crime (?:rates?|statistics|stats|figures|numbers|data)|how (?:safe|dangerous) is|how much crime|"
+    r"(?:murder|homicide|burglary|robbery|car theft|violent crime|property crime) (?:rates?|statistics|stats|numbers|figures)|"
+    r"inflation(?: rate)?|consumer price index|cpi|unemployment(?: rate)?|jobs report|national debt|federal debt|cost of living|"
+    r"(?:average )?(?:price|cost) of (?:a gallon of )?(?:gas|gasoline|eggs|milk|bread|ground beef|electricity)|"
+    r"tuition|acceptance rate|admission rate|graduation rate|college scorecard|how hard is it to get into|"
+    r"national parks?|national (?:monument|seashore|recreation area|historic(?:al)? (?:park|site))|park service|"
+    r"asteroids?|near[- ]earth objects?|astronomy picture|solar (?:storms?|flares?)|northern lights|aurora (?:borealis|tonight|forecast)|"
+    r"space weather|geomagnetic storms?)\b", re.I)
+_CALLER = re.compile(r"(?<!\d)(?:\+?1[\s.\-]?)?\(?[2-9]\d{2}\)?[\s.\-]?[2-9]\d{2}[\s.\-]?\d{4}(?!\d)")
+_CALLER_WORDS = re.compile(r"\b(?:who (?:is|was|keeps?) calling|who called|calls? from|calling (?:me )?from|called (?:me )?from|scam|spam|robo-?calls?|"
+                           r"telemarketer|unknown number|whose number|who owns|is this number|this number)\b", re.I)
+_FOOD = re.compile(
+    r"\b(?:how many calories|calories (?:in|does|are|per)|how much (?:protein|fat|sugar|sodium|salt|fibre|fiber|carbs?|carbohydrates?|iron|potassium|calcium|caffeine|cholesterol)"
+    r"(?: is| are)?(?: there)? (?:in|does)|(?:grams|g) of (?:protein|fat|sugar|carbs|fibre|fiber) (?:in|does|are)|(?:protein|carbs?|sugar|fat|sodium|fibre|fiber) (?:in|content of)|"
+    r"nutrition(?:al)? (?:facts?|info(?:rmation)?|values?|content|breakdown) (?:for|of|in|on)|macros (?:for|of|in)|"
+    r"is .{2,40}? high in (?:protein|sugar|fat|sodium|fibre|fiber|iron|carbs))\b", re.I)
+_RECALL = re.compile(
+    r"\b(?:(?:recalls?|recalled) (?:on|for|of|about|affecting|notice|list)|(?:is|are|was|were|has|have|had) .{2,60}? (?:been |being )?recalled|"
+    r"(?:any|a|the|safety|product|food|vehicle|car|new|recent|latest) recalls?|under recall|recall check|been recalled)\b", re.I)
+_INTENTS = (("medicine_info", _MEDICINE), ("paper_search", _PAPERS), ("find_places", _PLACES), ("ask_wolfram", _WOLFRAM),
+            ("court_records", _COURTS), ("gov_data", _GOV), ("food_facts", _FOOD), ("recall_check", _RECALL))
 
 
 def wanted(text: str) -> Set[str]:
@@ -177,6 +253,8 @@ def wanted(text: str) -> Set[str]:
     if len(said) < 6:
         return set()
     found = {tool for tool, pattern in _INTENTS if pattern.search(said)}
+    if _CALLER.search(said) and _CALLER_WORDS.search(said):      # a telephone number, and a question about who it is
+        found.add("gov_data")
     return found - unavailable() if found else set()
 
 
@@ -186,4 +264,8 @@ HANDLERS: Dict[str, Callable] = {
     "medicine_info": MedicineInfoTool().execute,
     "paper_search": PaperSearchTool().execute,
     "ask_wolfram": AskWolframTool().execute,
+    "court_records": CourtRecordsTool().execute,
+    "gov_data": GovDataTool().execute,
+    "food_facts": FoodFactsTool().execute,
+    "recall_check": RecallCheckTool().execute,
 }

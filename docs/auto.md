@@ -28,10 +28,9 @@ with tools the person is allowed to use:
   is called directly and its answer is the reply, in well under a second,
   marked `(instant)`. Anything not read exactly, or that asks two things,
   goes on to the assistant (`services/direct.py`).
-- **A job with fixed steps.** Planning an outing and finding something to cook
-  each need several tools; they are run as code, in order, with the model
-  asked one narrow question on the way (`services/outing.py`,
-  `services/dinner.py` — see [Home](home.md#answers-in-the-shape-of-the-thing-asked)).
+- **A job with fixed steps.** Planning an outing needs several tools; it is
+  run as code, in order, with the model asked one narrow question on the way
+  (`services/outing.py` — see [Home](home.md#answers-in-the-shape-of-the-thing-asked)).
   Left to the model, steps were skipped one time in three.
 
 ## What keeps its tools

@@ -4,8 +4,6 @@ What must hold:
   * the knowledge graph and the second research handler are gone, and nothing still reaches for them;
   * a page is fetched one way: the Web toolbox reads through the same guarded fetcher as search, so it
     cannot be pointed at this machine or the home network;
-  * a cup is the same cup in a recipe and in a conversion: the Kitchen's measures come from the
-    Almanac's table;
   * "Scheduled" is one list: automations that run by themselves are shown beside the tasks, and an
     automation's "at 7 every day" means 7 on the house clock, not 7 UTC;
   * the slash list is the current commands only: older names, the skins and the extra doors to code
@@ -82,22 +80,6 @@ def test_a_page_is_read_as_markdown_with_its_own_sites_links():
     for private in ("http://127.0.0.1/", "http://localhost:9090/", "file:///etc/hostname", "http://169.254.169.254/latest"):
         with pytest.raises(httpx.RequestError):
             content.read_public_page(private, 2)
-
-
-# ── one unit table ──────────────────────────────────────────────────────────
-
-def test_the_kitchens_measures_are_the_almanacs():
-    from services.almanac import units
-    from services.reader import kitchen
-    assert "_units_from_the_almanac" in read("services", "reader", "kitchen.py") and "236.588" not in read("services", "reader", "kitchen.py")
-    cup = units.find("cup")[0]
-    assert kitchen.UNITS["cup"] == ("volume", cup.factor * 1e6) and kitchen.ML_PER_CUP == kitchen.UNITS["cup"][1]
-    assert kitchen.UNITS["pound"] == ("weight", pytest.approx(453.59237)) and kitchen.UNITS["gram"] == ("weight", 1.0)
-    assert kitchen.UNITS["teaspoon"][1] * 3 == pytest.approx(kitchen.UNITS["tablespoon"][1]) and kitchen.UNITS["tablespoon"][1] * 16 == pytest.approx(kitchen.UNITS["cup"][1])
-    # the same answer either way: 2 cups in millilitres
-    converted = units.convert("2 cups", "mL")
-    assert kitchen.measure(2, "cup")["ml"] == pytest.approx(473.2, abs=0.05) and "473" in json.dumps(converted, default=str)
-    assert kitchen.measure(1, "cup", "flour") == {"ml": 236.6, "grams": 120.0}
 
 
 # ── one Scheduled list, one clock ───────────────────────────────────────────
@@ -309,11 +291,10 @@ def test_a_card_is_written_out_for_a_screen_that_does_not_draw_it():
                   "- **Getting cold** (a low of 47°F): Carry a dry layer. — [Field Guide, p. 9](http://library.test/g#page=9)", "- **Ticks** (mild weather): Check when home.",
                   "**What to pack**: Water, Map, and 3 more. [Open the packing list](/home#lists/a)", "Reminder set for Friday, 7:00 PM."):
         assert piece in written, piece
-    recipe = as_markdown({"type": "recipe", "title": "Plain Pilau", "from": "The Hollow Kitchen Book", "needs": ["onion", "butter"], "href": "/kitchen?r=r1",
-                          "source_url": "/read?u=x", "serves": "four", "time": ""})
-    assert "It also needs: onion, butter." in recipe and "[Start cooking](/kitchen?r=r1) · [The page it is from](/read?u=x)" in recipe
-    # an answer that already says everything in words gets nothing added
-    assert as_markdown({"type": "weather", "summary": "Rain"}) == "" and as_markdown({"type": "recipe", "title": "x", "href": "/kitchen"}) == "" and as_markdown(None) == ""
+    # an answer that already says everything in words gets nothing added — and neither does a kind of card
+    # that is no longer made (a recipe card in an old chat, from when Aegis had a kitchen of its own)
+    assert as_markdown({"type": "weather", "summary": "Rain"}) == "" and as_markdown(None) == ""
+    assert as_markdown({"type": "recipe", "title": "Plain Pilau", "from": "The Hollow Kitchen Book", "needs": ["onion"], "href": "/kitchen?r=r1"}) == ""
     routes = read("routes", "chat_routes.py")
-    assert '_draws_cards = str(form_data.get("screen") or "").lower() == "home"' in routes and routes.count("if not _draws_cards:") == 2
+    assert '_draws_cards = str(form_data.get("screen") or "").lower() == "home"' in routes and routes.count("if not _draws_cards:") == 1
     assert "form.append('screen', 'home');" in read("static", "lite", "home.js")

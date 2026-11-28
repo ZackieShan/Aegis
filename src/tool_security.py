@@ -107,6 +107,9 @@ PLAN_MODE_READONLY_TOOLS = {
     "translate",
     "convert_units",
     "map_position",
+    "map_lookup",
+    "outdoor_times",
+    "omnidex",
     "sun_moon",
     "date_math",
     "weather",
@@ -116,6 +119,10 @@ PLAN_MODE_READONLY_TOOLS = {
     "medicine_info",
     "paper_search",
     "ask_wolfram",
+    "court_records",
+    "gov_data",
+    "food_facts",
+    "recall_check",
     "search_chats",
     "list_models",
     "list_sessions",
@@ -161,7 +168,7 @@ PLAN_MODE_READONLY_TOOLS = {
 _PLAN_MODE_KNOWN_MUTATORS = {
     "write_file", "create_document", "edit_document", "update_document",
     "manage_projects", "manage_apps", "manage_hosts", "delegate_agent", "manage_library",
-    "manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_kitchen",
+    "manage_lists", "manage_reminders", "manage_trackers", "manage_boards",
     "suggest_document", "manage_documents", "create_session", "manage_session",
     "send_to_session", "pipeline", "manage_memory", "manage_skills",
     "manage_tasks", "manage_notes", "manage_endpoints", "manage_mcp",
@@ -336,10 +343,9 @@ def owner_is_admin_or_single_user(owner: Optional[str]) -> bool:
 
 
 # Tools that act on the caller's own lists, reminders, trackers, boards and
-# cookbook. Open to non-administrators unless their role leaves the "home"
+# notes. Open to non-administrators unless their role leaves the "home"
 # group out.
-HOME_TOOLS = frozenset({"manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_notes",
-                        "manage_kitchen"})
+HOME_TOOLS = frozenset({"manage_lists", "manage_reminders", "manage_trackers", "manage_boards", "manage_notes"})
 
 
 def owner_uses_home_screen(owner: Optional[str]) -> bool:
